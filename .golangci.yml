@@ -1,0 +1,39 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - bodyclose
+    - errorlint
+    - misspell
+    - revive
+    - unconvert
+    - gocyclo
+  settings:
+    gocyclo:
+      min-complexity: 18
+  exclusions:
+    rules:
+      # fx.go files are pure wiring boilerplate; no doc comments required.
+      - path: fx\.go$
+        linters:
+          - revive
+      # We keep comments minimal: don't require package/exported/const doc
+      # comments (see .agents/rules/comments.md).
+      - linters:
+          - revive
+        text: should have (a package )?comment
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

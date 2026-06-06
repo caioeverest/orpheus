@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=My Product
+Comment=A orpheus application
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/orpheus %u
+Terminal=false
+Type=Application
+Icon=orpheus
+Categories=Utility;
+StartupWMClass=orpheus
+
+ 

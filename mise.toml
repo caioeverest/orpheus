@@ -1,0 +1,33 @@
+[tools]
+go = "1.26.1"
+node = "24.3.0"
+
+[tasks.dev]
+description = "Run the app in Wails v3 dev mode (hot reload). Mode is derived from build tags (no production tag => dev)."
+run = "wails3 dev"
+
+[tasks.build]
+description = "Build the production single-binary desktop app"
+run = "wails3 build"
+
+[tasks.generate]
+description = "Regenerate Wails TypeScript bindings from bound Go services"
+run = "wails3 generate bindings -clean=true -ts"
+
+[tasks.test]
+description = "Run the Go unit test suite"
+run = "go test ./..."
+
+[tasks.lint]
+description = "Run golangci-lint and the frontend prettier check"
+run = [
+  "golangci-lint run ./...",
+  "cd frontend && npx prettier --check \"src/**/*.{ts,tsx,css}\"",
+]
+
+[tasks.fmt]
+description = "Format Go (gofumpt) and frontend (prettier)"
+run = [
+  "gofumpt -w .",
+  "cd frontend && npx prettier --write \"src/**/*.{ts,tsx,css}\"",
+]
