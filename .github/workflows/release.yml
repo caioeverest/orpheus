@@ -48,12 +48,17 @@ jobs:
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Build
+        if: matrix.platform != 'macos'
         run: wails3 build
+
+      - name: Package app bundle (macOS)
+        if: matrix.platform == 'macos'
+        run: wails3 package
 
       - name: Package (macOS)
         if: matrix.platform == 'macos'
         shell: bash
-        run: cd bin && zip -r -y "../orpheus-macos.zip" .
+        run: cd bin && zip -r -y "../orpheus-macos.zip" orpheus.app
 
       - name: Package (Linux)
         if: matrix.platform == 'linux'
