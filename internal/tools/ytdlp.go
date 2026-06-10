@@ -17,12 +17,30 @@ const (
 	searchTimeout      = 30 * time.Second
 )
 
+type binaryResolver interface {
+	YtDlp() (string, error)
+	EnsureBinaries(ctx context.Context) error
+}
+
 type YtDlp struct {
-	resolver *Resolver
+	resolver binaryResolver
 }
 
 func NewYtDlp(resolver *Resolver) *YtDlp {
 	return &YtDlp{resolver: resolver}
+}
+
+// resolveBin returns the yt-dlp path, self-healing on first use by downloading
+// it into the cache when it cannot be resolved from env/cache/PATH. This keeps
+// packaged GUI apps working, where the launch PATH omits Homebrew locations.
+func (y *YtDlp) resolveBin(ctx context.Context) (string, error) {
+	if bin, err := y.resolver.YtDlp(); err == nil {
+		return bin, nil
+	}
+	if err := y.resolver.EnsureBinaries(ctx); err != nil {
+		return "", err
+	}
+	return y.resolver.YtDlp()
 }
 
 type ytSearchEntry struct {
@@ -45,7 +63,7 @@ func (y *YtDlp) Search(ctx context.Context, query string, limit int) ([]domain.V
 	if limit <= 0 {
 		limit = defaultSearchLimit
 	}
-	bin, err := y.resolver.YtDlp()
+	bin, err := y.resolveBin(ctx)
 	if err != nil {
 		return nil, err
 	}
