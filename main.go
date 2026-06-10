@@ -8,6 +8,7 @@ import (
 	"embed"
 	"io/fs"
 	"log"
+	"net/http"
 	"sync"
 	"time"
 
@@ -31,6 +32,14 @@ var assets embed.FS
 
 //go:embed frontend/public/icons/icon.png frontend/public/icons/icon_v2.png
 var iconFS embed.FS
+
+func spaAssets() http.Handler {
+	index, err := fs.ReadFile(assets, "frontend/dist/index.html")
+	if err != nil {
+		log.Printf("read embedded index.html: %v", err)
+	}
+	return embedsrv.SPAFallback(application.AssetFileServerFS(assets), index)
+}
 
 func loadIcons() app.IconAssets {
 	icons := app.IconAssets{}
@@ -94,7 +103,7 @@ func main() {
 			application.NewService(bound),
 		},
 		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
+			Handler: spaAssets(),
 		},
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
