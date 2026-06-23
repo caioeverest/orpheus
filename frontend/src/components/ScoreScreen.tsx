@@ -15,15 +15,15 @@ export default function ScoreScreen({ item, result, unavailable }: Props) {
 
   return (
     <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 overflow-hidden bg-black/85 backdrop-blur-sm">
-      <p className="text-sm tracking-[0.3em] text-neutral-400 uppercase">
+      <p className="text-3xl tracking-[0.3em] text-neutral-400 uppercase">
         {item.SingerName}
       </p>
-      <h2 className="max-w-3xl px-6 text-center text-3xl font-semibold tracking-tight text-neutral-100">
+      <h2 className="max-w-6xl px-6 text-center text-8xl font-semibold tracking-tight text-neutral-100">
         {item.Title}
       </h2>
 
       {unavailable ? (
-        <p className="text-lg text-neutral-400">{t("score.noMic")}</p>
+        <p className="text-5xl text-neutral-400">{t("score.noMic")}</p>
       ) : result === null ? (
         <Suspense t={t} />
       ) : (
@@ -36,7 +36,7 @@ export default function ScoreScreen({ item, result, unavailable }: Props) {
 function Suspense({ t }: { t: TFunc }) {
   return (
     <div className="flex flex-col items-center gap-4">
-      <p className="text-2xl font-medium text-neutral-200">
+      <p className="text-6xl font-medium text-neutral-200">
         {t("score.calculating")}
       </p>
       <div className="flex gap-2">
@@ -79,14 +79,14 @@ function Counting({ result, t }: { result: ScoreResult; t: TFunc }) {
         }`}
       >
         <span
-          className={`font-display text-[9rem] leading-none font-black tabular-nums ${r.text}`}
+          className={`font-display text-[24rem] leading-none font-black tabular-nums ${r.text}`}
           style={{
             textShadow: `0 0 ${12 + value * 0.7}px rgba(${r.glow},0.75)`,
           }}
         >
           {value}
         </span>
-        <span className="mt-2 text-sm tracking-widest text-neutral-400 uppercase">
+        <span className="mt-2 text-3xl tracking-widest text-neutral-400 uppercase">
           {t("score.points")}
         </span>
       </div>
@@ -97,7 +97,7 @@ function Counting({ result, t }: { result: ScoreResult; t: TFunc }) {
         }`}
       >
         <span
-          className={`font-display text-4xl font-black tracking-wide uppercase ${r.text}`}
+          className={`font-display text-9xl font-black tracking-wide uppercase ${r.text}`}
           style={{ textShadow: `0 0 24px rgba(${r.glow},0.6)` }}
         >
           {t(r.key)}
@@ -105,7 +105,7 @@ function Counting({ result, t }: { result: ScoreResult; t: TFunc }) {
       </div>
 
       <div
-        className={`flex w-72 flex-col gap-3 transition-opacity duration-700 ${
+        className={`flex w-[44rem] flex-col gap-5 transition-opacity duration-700 ${
           done ? "opacity-100" : "opacity-0"
         }`}
       >
@@ -172,11 +172,11 @@ function Bar({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex justify-between text-xs text-neutral-400">
+      <div className="flex justify-between text-3xl text-neutral-400">
         <span>{label}</span>
         <span className="tabular-nums">{value}</span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-white/10">
+      <div className="h-7 overflow-hidden rounded-full bg-white/10">
         <div
           className="h-full rounded-full bg-emerald-400/80 transition-[width] duration-1000 ease-out"
           style={{ width: `${fill ? value : 0}%` }}

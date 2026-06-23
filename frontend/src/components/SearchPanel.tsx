@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   App,
   formatDuration,
@@ -22,30 +22,26 @@ export default function SearchPanel({ onAdd }: Props) {
   const [error, setError] = useState(false);
   const [singers, setSingers] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState<string | null>(null);
+  const [searched, setSearched] = useState("");
 
-  useEffect(() => {
+  const runSearch = () => {
     const q = query.trim();
+    if (q.length < 2 || loading) return;
+    setLoading(true);
     setError(false);
-    if (q.length < 2) {
-      setResults([]);
-      return;
-    }
-    const timer = setTimeout(() => {
-      setLoading(true);
-      App.Search(q, 12)
-        .then((r) => {
-          setResults(r);
-          setError(false);
-        })
-        .catch((e) => {
-          console.error(e);
-          setResults([]);
-          setError(true);
-        })
-        .finally(() => setLoading(false));
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [query]);
+    setSearched(q);
+    App.Search(q, 24)
+      .then((r) => {
+        setResults(r);
+        setError(false);
+      })
+      .catch((e) => {
+        console.error(e);
+        setResults([]);
+        setError(true);
+      })
+      .finally(() => setLoading(false));
+  };
 
   const submit = async (r: SearchResult) => {
     const id = r.Candidate.VideoID;
@@ -60,26 +56,41 @@ export default function SearchPanel({ onAdd }: Props) {
     }
   };
 
-  const q = query.trim();
+  const q = searched.trim();
 
   return (
     <section className="flex h-full min-h-0 flex-col gap-4 rounded-3xl border border-white/10 bg-white/[0.03] p-4">
-      <div className="relative">
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t("search.placeholder")}
-          className="w-full rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-base transition outline-none placeholder:text-neutral-500 focus:border-emerald-400/40 focus:bg-white/10"
-        />
-        {loading && (
-          <span className="absolute top-1/2 right-5 -translate-y-1/2 text-xs text-neutral-500">
-            {t("search.searching")}
-          </span>
-        )}
-      </div>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          runSearch();
+        }}
+      >
+        <div className="relative flex-1">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("search.placeholder")}
+            className="w-full rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-base transition outline-none placeholder:text-neutral-500 focus:border-emerald-400/40 focus:bg-white/10"
+          />
+          {loading && (
+            <span className="absolute top-1/2 right-5 -translate-y-1/2 text-xs text-neutral-500">
+              {t("search.searching")}
+            </span>
+          )}
+        </div>
+        <Button
+          variant="primary"
+          type="submit"
+          disabled={query.trim().length < 2 || loading}
+        >
+          {t("search.search")}
+        </Button>
+      </form>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
-        {q.length < 2 && (
+        {!searched && (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 px-2 text-center text-neutral-500">
             <span className="text-3xl">🎶</span>
             <p className="text-sm">{t("search.prompt")}</p>
@@ -90,7 +101,7 @@ export default function SearchPanel({ onAdd }: Props) {
             {t("search.error")}
           </p>
         )}
-        {!error && results.length === 0 && q.length >= 2 && !loading && (
+        {!error && results.length === 0 && searched !== "" && !loading && (
           <p className="px-2 py-8 text-center text-sm text-neutral-500">
             {t("search.noResults", { query: q })}
           </p>

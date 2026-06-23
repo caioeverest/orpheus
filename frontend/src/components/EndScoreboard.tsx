@@ -39,10 +39,10 @@ export default function EndScoreboard() {
 
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-black/85 px-6">
-      <h2 className="text-4xl font-black tracking-tight text-neutral-100">
+      <h2 className="text-9xl font-black tracking-tight text-neutral-100">
         {t("leaderboard.title")}
       </h2>
-      <div className="w-full max-w-xl">
+      <div className="w-full max-w-6xl">
         <ScoreboardList entries={entries} size="lg" />
       </div>
     </div>

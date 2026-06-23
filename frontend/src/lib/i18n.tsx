@@ -25,7 +25,8 @@ const dictionaries: Record<Locale, Record<string, string>> = {
 
     "search.placeholder": "Search for a song…",
     "search.searching": "searching…",
-    "search.prompt": "Search YouTube for a song to add it to the queue.",
+    "search.search": "Search",
+    "search.prompt": "Type a song and press Enter to search YouTube.",
     "search.error":
       "Couldn’t reach search. Check your connection (and that yt-dlp is available), then try again.",
     "search.noResults": "No results for “{query}”.",
@@ -197,7 +198,8 @@ const dictionaries: Record<Locale, Record<string, string>> = {
 
     "search.placeholder": "Buscar uma música…",
     "search.searching": "buscando…",
-    "search.prompt": "Busque uma música no YouTube para adicionar à fila.",
+    "search.search": "Buscar",
+    "search.prompt": "Digite uma música e aperte Enter para buscar no YouTube.",
     "search.error":
       "Não foi possível buscar. Verifique sua conexão (e se o yt-dlp está disponível) e tente novamente.",
     "search.noResults": "Nenhum resultado para “{query}”.",
