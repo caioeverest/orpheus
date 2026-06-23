@@ -1,0 +1,121 @@
+import { useState } from "react";
+import type { GuestClient, SearchResult } from "../lib/api";
+
+interface Props {
+  client: GuestClient;
+  deviceUuid: string;
+  singerName: string;
+  onAdded: () => void;
+}
+
+function durationLabel(secs: number): string {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+export default function SearchView({
+  client,
+  deviceUuid,
+  singerName,
+  onAdded,
+}: Props) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [addingID, setAddingID] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = query.trim();
+    if (!q || searching) return;
+    setSearching(true);
+    setError(null);
+    try {
+      setResults(await client.search(q));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Search failed");
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const add = async (r: SearchResult) => {
+    setAddingID(r.videoId);
+    setError(null);
+    try {
+      await client.addSong(deviceUuid, {
+        videoId: r.videoId,
+        title: r.title,
+        artist: r.artist ?? r.channel,
+        artworkUrl: r.artworkUrl ?? r.thumbnailUrl,
+        singerName,
+      });
+      onAdded();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add song");
+    } finally {
+      setAddingID(null);
+    }
+  };
+
+  return (
+    <div className="px-4 pt-4 pb-28">
+      <form onSubmit={submit} className="flex gap-2">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search for a song"
+          className="h-12 flex-1 rounded-2xl border border-white/10 bg-white/5 px-4 text-base outline-none focus:border-fuchsia-400/60 focus:bg-white/10"
+        />
+        <button
+          type="submit"
+          disabled={searching || !query.trim()}
+          className="h-12 shrink-0 rounded-2xl bg-fuchsia-500 px-5 font-semibold transition active:scale-[0.98] disabled:opacity-40"
+        >
+          {searching ? "…" : "Go"}
+        </button>
+      </form>
+
+      {error && <p className="mt-3 text-sm text-rose-400">{error}</p>}
+
+      <ul className="mt-4 space-y-2">
+        {results.map((r) => (
+          <li
+            key={r.videoId}
+            className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-2"
+          >
+            <img
+              src={r.thumbnailUrl}
+              alt=""
+              className="h-14 w-14 shrink-0 rounded-xl object-cover"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">{r.title}</p>
+              <p className="truncate text-xs text-white/50">
+                {r.artist || r.channel}
+                {r.durationSecs > 0 && ` · ${durationLabel(r.durationSecs)}`}
+                {r.isKaraoke && " · 🎤"}
+              </p>
+            </div>
+            <button
+              onClick={() => add(r)}
+              disabled={addingID === r.videoId}
+              className="h-11 w-11 shrink-0 rounded-full bg-fuchsia-500/20 text-xl font-bold text-fuchsia-200 transition active:scale-95 disabled:opacity-40"
+              aria-label={`Add ${r.title}`}
+            >
+              {addingID === r.videoId ? "…" : "+"}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {!searching && results.length === 0 && (
+        <p className="mt-16 text-center text-sm text-white/40">
+          Search YouTube for any song to add it to the queue.
+        </p>
+      )}
+    </div>
+  );
+}

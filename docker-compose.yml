@@ -1,0 +1,72 @@
+name: orpheus
+
+# Full local stack: Postgres + the cloud server (which embeds and serves the
+# guest web app at /s/{token} plus the REST/SSE API). The Wails desktop app is
+# native and not containerised — point it at this stack with
+# VITE_ORPHEUS_API_URL=http://localhost:8080 and
+# VITE_ORPHEUS_HOST_KEY=dev-host-key.
+#
+#   mise run stack:up      # build + start the whole stack (detached)
+#   mise run stack:logs    # follow the server logs
+#   mise run stack:down    # stop (keep data)
+#   mise run stack:reset   # stop + wipe the Postgres volume
+
+x-server-env: &server-env
+  DATABASE_URL: postgres://orpheus:orpheus@postgres:5432/orpheus?sslmode=disable
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: orpheus
+      POSTGRES_PASSWORD: orpheus
+      POSTGRES_DB: orpheus
+    ports:
+      - "5432:5432"
+    volumes:
+      - orpheus_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orpheus -d orpheus"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Only `server` builds the image; `migrate` reuses the same tag. Two services
+  # building the same `image:` concurrently races Compose ("image already
+  # exists"), so the migrate one-shot references the prebuilt image (the build
+  # phase of `up --build` produces it before any container starts).
+  migrate:
+    image: orpheus-server:local
+    pull_policy: never
+    command: ["migrator", "up"]
+    environment:
+      <<: *server-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: orpheus-server:local
+    command: ["serve"]
+    environment:
+      <<: *server-env
+      PORT: "8080"
+      ORPHEUS_HOST_KEY: dev-host-key
+      ORPHEUS_PUBLIC_URL: http://localhost:8080
+      # Web Push is left unconfigured locally (no HTTPS); the sender no-ops.
+      # Generate a dev pair with `mise run vapid` and export the two vars here
+      # if you want to exercise push end-to-end.
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  orpheus_pgdata:

@@ -16,6 +16,7 @@ interface Props {
   onShowLeaderboard: () => void;
   onOpenSessions: () => void;
   onOpenSettings: () => void;
+  onShowQR?: () => void;
 }
 
 export default function SessionBar({
@@ -26,6 +27,7 @@ export default function SessionBar({
   onShowLeaderboard,
   onOpenSessions,
   onOpenSettings,
+  onShowQR,
 }: Props) {
   const t = useT();
   const started = session ? new Date(session.StartedAt) : null;
@@ -56,6 +58,11 @@ export default function SessionBar({
         <Button variant="primary" onClick={onToggleView}>
           {view === "manage" ? t("nav.play") : t("nav.manage")}
         </Button>
+        {onShowQR && (
+          <Button onClick={onShowQR} disabled={!session}>
+            {t("nav.invite")}
+          </Button>
+        )}
         <Button onClick={onShowLeaderboard} disabled={!session}>
           {t("nav.leaderboard")}
         </Button>

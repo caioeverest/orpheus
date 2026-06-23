@@ -20,8 +20,11 @@ const (
 // QueueItem is a song queued for a session, tagged with the singer's name and
 // scored once sung.
 type QueueItem struct {
-	ID         int64
-	SessionID  int64
+	ID        int64
+	SessionID int64
+	// GuestID is the guest who queued the song, nil for host-added items or the
+	// local desktop store which does not track guests.
+	GuestID    *int64
 	Position   int
 	VideoID    string
 	Title      string

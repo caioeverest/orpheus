@@ -8,28 +8,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as buildinfo$0 from "../buildinfo/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
-import * as domain$0 from "../domain/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
-import * as usecase$0 from "../usecase/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
-
-export function ActiveSession(): $CancellablePromise<domain$0.Session> {
-    return $Call.ByID(914177122).then(($result: any) => {
-        return $$createType0($result);
-    });
-}
-
-export function AddToQueue(sessionID: number, $in: usecase$0.AddInput): $CancellablePromise<domain$0.QueueItem> {
-    return $Call.ByID(3759093653, sessionID, $in).then(($result: any) => {
-        return $$createType1($result);
-    });
-}
 
 /**
  * ApplyDisplayMode resolves "auto" against the connected screens and opens or
@@ -39,8 +21,17 @@ export function ApplyDisplayMode(mode: string): $CancellablePromise<string> {
     return $Call.ByID(421851525, mode);
 }
 
-export function ApplyStoredIcon(): $CancellablePromise<void> {
-    return $Call.ByID(3206586974);
+/**
+ * ApplyIcon swaps the running app icon to the named choice; the choice itself
+ * is persisted by the frontend (localStorage), so this only performs the
+ * native side effect.
+ */
+export function ApplyIcon(choice: string): $CancellablePromise<void> {
+    return $Call.ByID(1661991985, choice);
+}
+
+export function ClearHostSession(): $CancellablePromise<void> {
+    return $Call.ByID(3623966549);
 }
 
 export function ClosePlayWindow(): $CancellablePromise<void> {
@@ -54,33 +45,15 @@ export function EmbedBaseURL(): $CancellablePromise<string> {
     return $Call.ByID(3301167237);
 }
 
-export function EndSession(id: number): $CancellablePromise<domain$0.Session> {
-    return $Call.ByID(2656712947, id).then(($result: any) => {
+export function HostSession(): $CancellablePromise<$models.HostSession> {
+    return $Call.ByID(2033236322).then(($result: any) => {
         return $$createType0($result);
-    });
-}
-
-export function GetSettings(): $CancellablePromise<domain$0.Settings> {
-    return $Call.ByID(1711787509).then(($result: any) => {
-        return $$createType2($result);
-    });
-}
-
-export function Leaderboard(sessionID: number): $CancellablePromise<usecase$0.LeaderboardEntry[]> {
-    return $Call.ByID(918947299, sessionID).then(($result: any) => {
-        return $$createType4($result);
-    });
-}
-
-export function ListSessions(): $CancellablePromise<usecase$0.SessionSummary[]> {
-    return $Call.ByID(1648406057).then(($result: any) => {
-        return $$createType6($result);
     });
 }
 
 export function OSTTracks(): $CancellablePromise<string[]> {
     return $Call.ByID(2718864010).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType1($result);
     });
 }
 
@@ -92,82 +65,25 @@ export function Ping(): $CancellablePromise<string> {
     return $Call.ByID(1862565172);
 }
 
-export function QueueList(sessionID: number): $CancellablePromise<domain$0.QueueItem[]> {
-    return $Call.ByID(1961373947, sessionID).then(($result: any) => {
-        return $$createType8($result);
-    });
-}
-
-export function RemoveFromQueue(id: number): $CancellablePromise<void> {
-    return $Call.ByID(3616377723, id);
-}
-
-export function ReorderQueue(sessionID: number, orderedIDs: number[]): $CancellablePromise<void> {
-    return $Call.ByID(737387846, sessionID, orderedIDs);
-}
-
-export function RestartSession(id: number): $CancellablePromise<domain$0.Session> {
-    return $Call.ByID(4141119953, id).then(($result: any) => {
-        return $$createType0($result);
-    });
-}
-
-export function SaveSettings(s: domain$0.Settings): $CancellablePromise<domain$0.Settings> {
-    return $Call.ByID(4208446372, s).then(($result: any) => {
-        return $$createType2($result);
-    });
-}
-
 export function Screens(): $CancellablePromise<$models.ScreenInfo[]> {
     return $Call.ByID(3424071473).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType3($result);
     });
 }
 
-export function Search(query: string, limit: number): $CancellablePromise<usecase$0.SearchResult[]> {
-    return $Call.ByID(1730279872, query, limit).then(($result: any) => {
-        return $$createType12($result);
-    });
-}
-
-export function SetAppIcon(choice: string): $CancellablePromise<domain$0.Settings> {
-    return $Call.ByID(2313533958, choice).then(($result: any) => {
-        return $$createType2($result);
-    });
-}
-
-export function SetQueueStatus(id: number, status: string): $CancellablePromise<void> {
-    return $Call.ByID(1896804045, id, status);
-}
-
-export function SetScore(id: number, score: number): $CancellablePromise<void> {
-    return $Call.ByID(3079285182, id, score);
-}
-
-export function StartSession(): $CancellablePromise<domain$0.Session> {
-    return $Call.ByID(3572986396).then(($result: any) => {
-        return $$createType0($result);
-    });
+export function SetHostSession(s: $models.HostSession): $CancellablePromise<void> {
+    return $Call.ByID(1696025114, s);
 }
 
 export function Version(): $CancellablePromise<buildinfo$0.Info> {
     return $Call.ByID(1551854384).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType4($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = domain$0.Session.createFrom;
-const $$createType1 = domain$0.QueueItem.createFrom;
-const $$createType2 = domain$0.Settings.createFrom;
-const $$createType3 = usecase$0.LeaderboardEntry.createFrom;
-const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = usecase$0.SessionSummary.createFrom;
-const $$createType6 = $Create.Array($$createType5);
-const $$createType7 = $Create.Array($Create.Any);
-const $$createType8 = $Create.Array($$createType1);
-const $$createType9 = $models.ScreenInfo.createFrom;
-const $$createType10 = $Create.Array($$createType9);
-const $$createType11 = usecase$0.SearchResult.createFrom;
-const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = buildinfo$0.Info.createFrom;
+const $$createType0 = $models.HostSession.createFrom;
+const $$createType1 = $Create.Array($Create.Any);
+const $$createType2 = $models.ScreenInfo.createFrom;
+const $$createType3 = $Create.Array($$createType2);
+const $$createType4 = buildinfo$0.Info.createFrom;

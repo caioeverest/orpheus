@@ -15,10 +15,12 @@ import PlayView from "./PlayView";
 export default function PlayWindowView() {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [sessionID, setSessionID] = useState<number | null>(null);
 
   const refresh = useCallback(async () => {
     try {
       const session = await App.ActiveSession();
+      setSessionID(session.ID);
       const [q, cfg] = await Promise.all([
         App.QueueList(session.ID),
         App.GetSettings(),
@@ -34,7 +36,7 @@ export default function PlayWindowView() {
     refresh();
   }, [refresh]);
 
-  useSessionEvents(refresh);
+  useSessionEvents(sessionID, setQueue);
 
   return (
     <I18nProvider locale={normalizeLocale(settings?.Locale)}>

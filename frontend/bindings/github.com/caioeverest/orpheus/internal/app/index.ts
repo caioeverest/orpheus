@@ -7,5 +7,6 @@ export {
 };
 
 export {
+    HostSession,
     ScreenInfo
 } from "./models.js";

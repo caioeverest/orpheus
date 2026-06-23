@@ -1,3 +1,5 @@
+//go:build !server
+
 // Command orpheus is a karaoke desktop application. It wires the
 // clean-architecture layers with uber-go/fx and serves the UI through a Wails
 // v3 webview, using separate windows for the presenter/play two-display setup.
@@ -14,13 +16,8 @@ import (
 
 	"github.com/caioeverest/orpheus/internal/app"
 	"github.com/caioeverest/orpheus/internal/buildinfo"
-	"github.com/caioeverest/orpheus/internal/config"
 	"github.com/caioeverest/orpheus/internal/domain"
 	embedsrv "github.com/caioeverest/orpheus/internal/embed"
-	"github.com/caioeverest/orpheus/internal/metadata"
-	"github.com/caioeverest/orpheus/internal/repository"
-	"github.com/caioeverest/orpheus/internal/tools"
-	"github.com/caioeverest/orpheus/internal/usecase"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -62,24 +59,13 @@ func loadOST() embedsrv.OSTFiles {
 	return embedsrv.OSTFiles{FS: sub}
 }
 
-func init() {
-	application.RegisterEvent[int64](app.EventQueueChanged)
-	application.RegisterEvent[int64](app.EventSessionChanged)
-}
-
 func main() {
 	var bound *app.App
 
 	fxApp := fx.New(
 		fx.NopLogger,
-		config.Module,
 		buildinfo.Module,
-		domain.Module,
 		embedsrv.Module,
-		repository.Module,
-		tools.Module,
-		metadata.Module,
-		usecase.Module,
 		app.Module,
 		fx.Supply(loadIcons()),
 		fx.Supply(loadOST()),
@@ -90,10 +76,6 @@ func main() {
 	defer cancel()
 	if err := fxApp.Start(startCtx); err != nil {
 		log.Fatalf("failed to start application graph: %v", err)
-	}
-
-	if _, err := bound.StartSession(); err != nil {
-		log.Printf("start session: %v", err)
 	}
 
 	wailsApp := application.New(application.Options{

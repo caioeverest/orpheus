@@ -40,15 +40,19 @@ jobs:
           npm ci
           npm run build
 
-      - name: go build
+      - name: go build (desktop)
         run: go build ./...
+
+      - name: go build (server)
+        run: go build -tags server ./...
 
       - name: go test
         run: go test ./...
 
       - name: Install golangci-lint (v2)
         run: |
-          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+          pkg=github.com/golangci/golangci-lint/v2/cmd/golangci-lint
+          go install "${pkg}@latest"
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: golangci-lint
@@ -70,10 +74,34 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Type-check
-        working-directory: frontend
-        run: npx tsc --noEmit
-
       - name: Prettier check
         working-directory: frontend
         run: npx prettier --check "src/**/*.{ts,tsx,css}"
+
+      - name: Build (type-check + bundle)
+        working-directory: frontend
+        run: npm run build
+
+  guest:
+    name: Guest web app — format & build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: guest/package-lock.json
+
+      - name: Install deps
+        working-directory: guest
+        run: npm ci
+
+      - name: Prettier check
+        working-directory: guest
+        run: npx prettier --check "src/**/*.{ts,tsx,css}"
+
+      - name: Build (type-check + bundle)
+        working-directory: guest
+        run: npm run build

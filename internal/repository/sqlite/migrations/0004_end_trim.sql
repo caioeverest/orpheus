@@ -1,1 +1,0 @@
-ALTER TABLE settings ADD COLUMN end_trim_seconds INTEGER NOT NULL DEFAULT 6;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  activeCreds,
   AddInput,
   App,
   resultArtist,
@@ -12,6 +13,7 @@ import {
   type Settings,
 } from "./lib/api";
 import { useSessionEvents } from "./lib/useSessionEvents";
+import SessionQR from "./components/SessionQR";
 import { I18nProvider, normalizeLocale, translate } from "./lib/i18n";
 import SessionBar from "./components/SessionBar";
 import SearchPanel from "./components/SearchPanel";
@@ -38,11 +40,14 @@ function AppView() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[] | null>(
     null,
   );
+  const [qrURL, setQRURL] = useState("");
+  const [showQR, setShowQR] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
       const s = await App.StartSession();
       setSession(s);
+      setQRURL(activeCreds()?.qrUrl ?? "");
       const [q, cfg] = await Promise.all([
         App.QueueList(s.ID),
         App.GetSettings(),
@@ -59,7 +64,7 @@ function AppView() {
     App.ApplyStoredIcon().catch(() => {});
   }, [refresh]);
 
-  useSessionEvents(refresh);
+  useSessionEvents(session?.ID ?? null, setQueue);
 
   const mode = settings?.DisplayMode;
   useEffect(() => {
@@ -155,6 +160,7 @@ function AppView() {
           onShowLeaderboard={handleShowLeaderboard}
           onOpenSessions={() => setShowSessions(true)}
           onOpenSettings={() => setShowSettings(true)}
+          onShowQR={qrURL ? () => setShowQR(true) : undefined}
         />
 
         {dualUnavailable && (
@@ -183,6 +189,10 @@ function AppView() {
               />
             </main>
           </>
+        )}
+
+        {showQR && qrURL && (
+          <SessionQR url={qrURL} onClose={() => setShowQR(false)} />
         )}
 
         {showSessions && (

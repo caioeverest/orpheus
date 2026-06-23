@@ -170,6 +170,16 @@ func (r *fakeQueueRepo) SetScore(_ context.Context, id int64, score int) error {
 	return nil
 }
 
+func (r *fakeQueueRepo) UpdateSinger(_ context.Context, id int64, singer string) error {
+	it, ok := r.rows[id]
+	if !ok {
+		return domain.ErrQueueItemNotFound
+	}
+	it.SingerName = singer
+	r.rows[id] = it
+	return nil
+}
+
 func (r *fakeQueueRepo) ResetForReplay(_ context.Context, sessionID int64) error {
 	for id, it := range r.rows {
 		if it.SessionID == sessionID {

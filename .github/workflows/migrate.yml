@@ -1,0 +1,97 @@
+name: migrate
+
+# Triggered when a release is published. Runs `migrator up` against the
+# production app's database, but ONLY when the released tag actually changed
+# the migrations/ folder versus the previous tag. The conditional diff keeps
+# code-only releases from bouncing the migrator.
+#
+# Migrations run alongside the release workflow; with forward-compatible
+# schema changes (the usual case) the old container keeps serving the migrated
+# schema until release.yml promotes the new image.
+#
+# Required repository secrets:
+#   HEROKU_API_KEY        - same token the release workflow uses.
+#
+# Required repository variables:
+#   HEROKU_APP_PROD       - the Heroku app slug to run the migrator against.
+
+on:
+  release:
+    types: [published]
+
+# Serialize across releases of the same tag — never run migrator twice.
+concurrency:
+  group: migrate-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    name: detect migration changes
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+      previous_tag: ${{ steps.diff.outputs.previous_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history so we can resolve the previous release tag and diff.
+          fetch-depth: 0
+
+      - name: diff migrations/ since previous tag
+        id: diff
+        env:
+          THIS_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          # The release's target commit lives at the tag itself. Find the
+          # immediate prior tag reachable from this commit.
+          prev=$(git describe --tags --abbrev=0 "${THIS_TAG}^" \
+            2>/dev/null || true)
+          if [ -z "$prev" ]; then
+            echo "::notice::no prior tag found; treating migrations as new"
+            changed="true"
+          else
+            echo "previous tag: $prev"
+            if git diff --quiet "$prev" "$THIS_TAG" -- migrations/; then
+              echo "::notice::migrations/ unchanged between $prev and $THIS_TAG"
+              changed="false"
+            else
+              echo "::notice::migrations/ changed between $prev and $THIS_TAG"
+              git diff --name-only "$prev" "$THIS_TAG" -- migrations/
+              changed="true"
+            fi
+          fi
+          echo "previous_tag=${prev}" >> "$GITHUB_OUTPUT"
+          echo "changed=${changed}" >> "$GITHUB_OUTPUT"
+
+  run-migrator:
+    name: run migrator (heroku)
+    runs-on: ubuntu-latest
+    needs: detect
+    if: needs.detect.outputs.changed == 'true'
+    # Same gating environment as the prod promotion — a migration is a one-way
+    # write against the live DB and deserves the same approval bar.
+    environment:
+      name: production
+
+    steps:
+      - name: install heroku CLI
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+        run: |
+          curl https://cli-assets.heroku.com/install.sh | sh
+          heroku --version
+
+      - name: run migrator up
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+        run: |
+          # --exit-code surfaces the migrator's exit code so a partial/failed
+          # migration fails the run. The container ENTRYPOINT is the server
+          # binary (/app/orpheus-server), so `heroku run` tokens are passed
+          # straight through as args. Pass ONLY the subcommand ("migrator up")
+          # — NOT "./orpheus-server migrator up", which cobra would reject.
+          heroku run --exit-code --app ${{ vars.HEROKU_APP_PROD }} migrator up

@@ -1,101 +1,77 @@
-name: Release
+name: release
+
+# Cloud deploy. Triggered when a GitHub release is published (the Desktop
+# Release workflow creates that release from the version tag). Builds the
+# production server Docker image, pushes it to the Heroku app's container
+# registry, releases it, and pins the web dyno to the configured tier.
+#
+# Single-app prod-only deploy — the PR CI gates (.github/workflows/ci.yml) are
+# the safety net; publishing the release implies main is fit to ship.
+#
+# Required repository secrets:
+#   HEROKU_API_KEY        - Heroku auth token with deploy access.
+#   HEROKU_EMAIL          - email tied to the API key (for registry login).
+#
+# Required repository variables:
+#   HEROKU_APP_PROD       - Heroku app slug (e.g. "orpheus").
+#   HEROKU_DYNO_TIER      - dyno tier to pin web=1 to (e.g. "eco").
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
 
+concurrency:
+  group: release-${{ github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build:
-    name: Build — ${{ matrix.platform }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            platform: linux
-          - os: macos-latest
-            platform: macos
-          - os: windows-latest
-            platform: windows
-    steps:
-      - uses: actions/checkout@v6
-
-      - uses: actions/setup-go@v6
-        with:
-          go-version: "1.26"
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "24"
-
-      - name: Install GTK/WebKit build deps (Linux)
-        if: matrix.platform == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config \
-            libgtk-3-dev libwebkit2gtk-4.1-dev \
-            libgtk-4-dev libwebkitgtk-6.0-dev
-
-      - name: Install Wails v3 CLI
-        shell: bash
-        run: |
-          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-alpha.98
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-
-      - name: Build
-        if: matrix.platform != 'macos'
-        run: wails3 build
-
-      - name: Package app bundle (macOS)
-        if: matrix.platform == 'macos'
-        run: wails3 package
-
-      - name: Package (macOS)
-        if: matrix.platform == 'macos'
-        shell: bash
-        run: cd bin && zip -r -y "../orpheus-macos.zip" orpheus.app
-
-      - name: Package (Linux)
-        if: matrix.platform == 'linux'
-        shell: bash
-        run: cd bin && tar -czf "../orpheus-linux.tar.gz" .
-
-      - name: Package (Windows)
-        if: matrix.platform == 'windows'
-        shell: pwsh
-        run: Compress-Archive -Path bin/* -DestinationPath orpheus-windows.zip
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: orpheus-${{ matrix.platform }}
-          path: |
-            orpheus-macos.zip
-            orpheus-linux.tar.gz
-            orpheus-windows.zip
-          if-no-files-found: ignore
-          retention-days: 7
-
-  release:
-    name: Publish release
-    needs: build
+  deploy:
+    name: deploy to production
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
-    steps:
-      - name: Download all build artifacts
-        uses: actions/download-artifact@v8
-        with:
-          path: dist
-          merge-multiple: true
+    environment:
+      name: production
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/*
-          generate_release_notes: true
-          fail_on_unmatched_files: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: heroku container login
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          HEROKU_EMAIL: ${{ secrets.HEROKU_EMAIL }}
+        run: |
+          echo "$HEROKU_API_KEY" | docker login registry.heroku.com \
+            --username "$HEROKU_EMAIL" --password-stdin
+
+      - name: build image
+        env:
+          VERSION: ${{ github.event.release.tag_name || github.ref_name }}
+        run: |
+          docker build \
+            --build-arg VERSION="${VERSION}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.version=${VERSION}" \
+            -t registry.heroku.com/${{ vars.HEROKU_APP_PROD }}/web \
+            .
+
+      - name: push to heroku registry
+        run: docker push registry.heroku.com/${{ vars.HEROKU_APP_PROD }}/web
+
+      - name: install heroku CLI
+        run: curl https://cli-assets.heroku.com/install.sh | sh
+
+      - name: release prod container
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+        run: heroku container:release web -a ${{ vars.HEROKU_APP_PROD }}
+
+      # Newly-created apps default to basic until ps:scale pins the type.
+      # Re-running once the dyno is already at the right tier is a no-op.
+      - name: pin web dyno tier
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          DYNO_TIER: ${{ vars.HEROKU_DYNO_TIER || 'eco' }}
+        run: heroku ps:scale web=1:$DYNO_TIER -a ${{ vars.HEROKU_APP_PROD }}

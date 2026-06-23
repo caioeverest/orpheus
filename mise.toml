@@ -19,15 +19,66 @@ description = "Run the Go unit test suite"
 run = "go test ./..."
 
 [tasks.lint]
-description = "Run golangci-lint and the frontend prettier check"
+description = "Run golangci-lint and the frontend + guest prettier checks"
 run = [
   "golangci-lint run ./...",
   "cd frontend && npx prettier --check \"src/**/*.{ts,tsx,css}\"",
+  "cd guest && npx prettier --check \"src/**/*.{ts,tsx,css}\"",
 ]
 
 [tasks.fmt]
-description = "Format Go (gofumpt) and frontend (prettier)"
+description = "Format Go (gofumpt) and frontend + guest (prettier)"
 run = [
   "gofumpt -w .",
   "cd frontend && npx prettier --write \"src/**/*.{ts,tsx,css}\"",
+  "cd guest && npx prettier --write \"src/**/*.{ts,tsx,css}\"",
 ]
+
+# ---- Local cloud stack (Docker) ----------------------------------------
+# Full stack = Postgres + one-shot migrate + the cloud server (the server
+# embeds and serves the guest app at /s/{token} plus the REST/SSE API).
+
+[tasks."stack:up"]
+description = "Build and start the full local stack (Postgres + migrate + server) in Docker"
+run = "docker compose up --build -d"
+
+[tasks."stack:down"]
+description = "Stop the local stack (keep the Postgres volume)"
+run = "docker compose down"
+
+[tasks."stack:reset"]
+description = "Stop the local stack and wipe the Postgres volume"
+run = "docker compose down -v"
+
+[tasks."stack:logs"]
+description = "Follow the cloud server logs from the local stack"
+run = "docker compose logs -f server"
+
+[tasks."stack:rebuild"]
+description = "Rebuild and recreate the migrate + server containers after code changes"
+run = "docker compose up --build -d --force-recreate migrate server"
+
+[tasks."stack:migrate"]
+description = "Run database migrations against the local stack Postgres"
+run = "docker compose run --rm migrate"
+
+# ---- Server dev without rebuilding the image ---------------------------
+# `db:up` starts only Postgres so you can run the server via `go run` (fast
+# iteration) or execute the DB-backed test suite.
+
+[tasks."db:up"]
+description = "Start only Postgres (for `mise run serve` or DB-backed tests)"
+run = "docker compose -f docker-compose.dev.yml up -d postgres"
+
+[tasks."db:down"]
+description = "Stop the standalone dev Postgres"
+run = "docker compose -f docker-compose.dev.yml down"
+
+[tasks.serve]
+description = "Run the cloud server via go against the dev Postgres (needs `mise run db:up`)"
+run = "go run -tags server . serve"
+env = { DATABASE_URL = "postgres://orpheus:orpheus@localhost:5432/orpheus?sslmode=disable", PORT = "8080", ORPHEUS_HOST_KEY = "dev-host-key", ORPHEUS_PUBLIC_URL = "http://localhost:8080" }
+
+[tasks.vapid]
+description = "Generate a VAPID key pair for Web Push"
+run = "go run -tags server . vapid-keys"

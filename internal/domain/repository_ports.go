@@ -19,6 +19,7 @@ type QueueRepository interface {
 	Remove(ctx context.Context, id int64) error
 	SetStatus(ctx context.Context, id int64, status QueueStatus) error
 	SetScore(ctx context.Context, id int64, score int) error
+	UpdateSinger(ctx context.Context, id int64, singer string) error
 	// ResetForReplay returns every item of a session to the queued state,
 	// clearing score and sung_at so the session can be played again.
 	ResetForReplay(ctx context.Context, sessionID int64) error

@@ -151,11 +151,12 @@ export function usePlayback(
       if (samples.length > 0) {
         const result = new HeuristicScorer(getScoringPrefs()).score(samples);
         setScore(result);
+        // Recording the score marks the item done on the cloud.
         void App.SetScore(id, result.overall);
       } else {
         setScoreUnavailable(true);
+        void App.SetQueueStatus(id, QueueStatus.StatusDone);
       }
-      void App.SetQueueStatus(id, QueueStatus.StatusDone);
     }
     beginGap();
   }, [currentId, beginGap, micStop]);

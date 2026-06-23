@@ -155,7 +155,98 @@ Project layout:
   YouTube search, metadata, and the embedded helper server.
 - `frontend/` — the React + TypeScript + Tailwind UI.
 - `ost/` — the between‑song interlude tracks (bundled into the app).
+- `guest/` — the lean React guest web app the cloud server serves at `/s/{token}`.
+- `cmd/` — the cloud server's cobra commands (`serve`, `migrator`, `vapid-keys`).
 - All your data lives in your OS config folder (e.g. `~/.config/orpheus`).
+
+---
+
+## ☁️ Cloud deploy (Heroku)
+
+The desktop app is a thin client for a small cloud backend (search, sessions,
+queue, scores, guest QR sessions, Web Push). The backend runs on Heroku's
+container stack at **https://orpheus.everest.codes**, built from the
+multi‑stage [`Dockerfile`](./Dockerfile) (slim Debian base with the `yt-dlp`
+standalone binary baked in — it cannot be distroless because the server execs
+`yt-dlp` for search). It is a separate build from the desktop app: the server
+binary is compiled with `go build -tags server`.
+
+### One‑time setup
+
+Run the idempotent bootstrap once. It creates the Heroku app (container stack),
+provisions `heroku-postgresql:essential-0`, sets the config vars, attaches the
+custom domain + ACM TLS, and configures the GitHub Actions secrets/variables
+and the `production` deployment environment:
+
+```bash
+bash scripts/setup-deploy.sh
+# override the defaults if needed:
+#   PROD_APP=caioeverest-orpheus PROD_HOSTNAME=orpheus.everest.codes \
+#     bash scripts/setup-deploy.sh
+```
+
+Then finish the **DNS CNAME** the script prints (point
+`orpheus` → the Heroku DNS target at your DNS provider) and wait ~45 min for
+Let's Encrypt to issue the cert (`heroku certs:auto -a orpheus`).
+
+### VAPID keys (Web Push)
+
+The "you're up next" push needs a VAPID key pair. `setup-deploy.sh` mints and
+sets them automatically when a Go toolchain is available; otherwise set them by
+hand (never commit the private key):
+
+```bash
+KEYS=$(mise exec -- go run -tags server . vapid-keys)
+heroku config:set -a orpheus $KEYS   # ORPHEUS_VAPID_PUBLIC/PRIVATE
+```
+
+### Config vars
+
+| Var | Source |
+|:--|:--|
+| `PORT` | injected by Heroku |
+| `DATABASE_URL` | the `essential-0` Postgres add‑on |
+| `ORPHEUS_HOST_KEY` | minted by `setup-deploy.sh` (desktop host auth) |
+| `ORPHEUS_PUBLIC_URL` | `https://orpheus.everest.codes` (encoded into every QR) |
+| `ORPHEUS_VAPID_PUBLIC` / `ORPHEUS_VAPID_PRIVATE` | `vapid-keys` |
+| `ENV` | `prod` |
+
+### Cutting a release
+
+Deploys are tag‑driven. Pushing a `v*` tag builds the desktop binaries
+(`desktop-release.yml`) and publishes a GitHub Release; **publishing the
+release** triggers the cloud chain:
+
+```bash
+git tag -a v0.1.0 -m 'first cloud release' && git push origin v0.1.0
+gh release create v0.1.0 --generate-notes
+```
+
+- `release.yml` builds the server image, pushes it to
+  `registry.heroku.com/orpheus/web`, runs `heroku container:release web`, and
+  pins the web dyno to `eco`.
+- `migrate.yml` runs `heroku run migrator up` **only** when `migrations/`
+  changed since the prior tag, gated behind the `production` environment.
+
+Run a migration manually anytime (the image ENTRYPOINT is the server binary, so
+pass only the subcommand tokens):
+
+```bash
+heroku run migrator up -a orpheus      # or: migrator down / migrator version
+```
+
+### Rollback
+
+Releases are immutable; roll back to the previous one without rebuilding:
+
+```bash
+heroku releases -a orpheus             # find the good version, e.g. v41
+heroku releases:rollback v41 -a orpheus
+```
+
+Note: a rollback reverts the **image/config**, not the database — if the bad
+release ran a forward‑incompatible migration, restore the DB separately
+(`heroku pg:backups`).
 
 ---
 

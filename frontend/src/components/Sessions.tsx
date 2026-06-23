@@ -29,7 +29,7 @@ export default function Sessions({ onClose, onRestarted }: Props) {
   const restart = async (id: number) => {
     setBusy(id);
     try {
-      await App.RestartSession(id);
+      await App.RestartSession();
       onRestarted();
     } catch (e) {
       console.error(e);

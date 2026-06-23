@@ -1,0 +1,28 @@
+# The server image (`-tags server`) needs only the Go module + the guest
+# bundle (rebuilt in-image). Everything desktop-only or heavy is excluded to
+# keep the build context small and the layers cache-friendly.
+.git
+.github
+.idea
+.vscode
+.task
+*.md
+
+# Desktop-only assets: main.go embeds these under `//go:build !server`, so the
+# server build never references them.
+frontend/dist
+frontend/node_modules
+ost
+bin
+build
+
+# Guest deps are reinstalled in the guest-builder stage from the lockfile.
+guest/node_modules
+internal/guestweb/dist
+
+# Local env / scratch
+.env
+.env.local
+.env.*.local
+tmp
+everest

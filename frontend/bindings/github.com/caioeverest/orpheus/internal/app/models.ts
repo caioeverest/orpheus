@@ -5,6 +5,43 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
+/**
+ * HostSession is the cloud session the desktop host created, shared between the
+ * presenter and play windows so both drive the same session.
+ */
+export class HostSession {
+    "sessionId": number;
+    "sessionToken": string;
+    "hostToken": string;
+    "qrUrl": string;
+
+    /** Creates a new HostSession instance. */
+    constructor($$source: Partial<HostSession> = {}) {
+        if (!("sessionId" in $$source)) {
+            this["sessionId"] = 0;
+        }
+        if (!("sessionToken" in $$source)) {
+            this["sessionToken"] = "";
+        }
+        if (!("hostToken" in $$source)) {
+            this["hostToken"] = "";
+        }
+        if (!("qrUrl" in $$source)) {
+            this["qrUrl"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new HostSession instance from a string or object.
+     */
+    static createFrom($$source: any = {}): HostSession {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new HostSession($$parsedSource as Partial<HostSession>);
+    }
+}
+
 export class ScreenInfo {
     "Index": number;
     "Name": string;

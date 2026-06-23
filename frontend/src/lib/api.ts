@@ -1,28 +1,356 @@
-import { App } from "../../bindings/github.com/caioeverest/orpheus/internal/app";
+// Cloud HTTP client for the desktop thin player. The desktop no longer embeds
+// the Go backend: the queue, search, sessions, scoring, and leaderboard all
+// live in the cloud and are reached over HTTP/SSE here. Only host-local
+// concerns (embed origin, window chrome, app icon, shared session creds) still
+// go through the Wails-bound service.
+import { App as WailsApp } from "../../bindings/github.com/caioeverest/orpheus/internal/app";
+import { HostSession } from "../../bindings/github.com/caioeverest/orpheus/internal/app/models";
+import { getStoredSettings, storeSettings } from "./settings";
 import {
-  QueueItem,
+  mapQueueItem,
   QueueStatus,
-  Session,
-  Settings,
-} from "../../bindings/github.com/caioeverest/orpheus/internal/domain/models";
-import {
-  AddInput,
-  LeaderboardEntry,
-  SearchResult,
-  SessionSummary,
-} from "../../bindings/github.com/caioeverest/orpheus/internal/usecase/models";
+  type QueueItem,
+  type RawQueueItem,
+} from "./models";
 
-export {
-  App,
-  AddInput,
-  QueueItem,
-  QueueStatus,
-  Session,
-  Settings,
-  SearchResult,
-  LeaderboardEntry,
-  SessionSummary,
+export { mapQueueItem, QueueStatus };
+export type { QueueItem, RawQueueItem };
+
+const PROD_BASE_URL = "https://orpheus.everest.codes";
+const DEV_HOST_KEY = "dev-host-key";
+
+export const API_BASE_URL: string =
+  import.meta.env.VITE_ORPHEUS_API_URL?.replace(/\/$/, "") || PROD_BASE_URL;
+
+const HOST_KEY: string = import.meta.env.VITE_ORPHEUS_HOST_KEY || DEV_HOST_KEY;
+
+// ---- shared models (mirror the backend camelCase JSON) ----
+
+export interface Session {
+  ID: number;
+  StartedAt: string;
+  EndedAt: string | null;
+  Active: boolean;
+}
+
+export interface SessionSummary {
+  ID: number;
+  StartedAt: string;
+  EndedAt: string | null;
+  Active: boolean;
+  Songs: number;
+  TopSinger: string;
+  TopScore: number;
+}
+
+export interface VideoCandidate {
+  VideoID: string;
+  Title: string;
+  Channel: string;
+  ThumbnailURL: string;
+  Duration: number;
+  IsKaraoke: boolean;
+  KaraokeScore: number;
+}
+
+export interface TrackMetadata {
+  Title: string;
+  Artist: string;
+  Album: string;
+  ArtworkURL: string;
+}
+
+export interface SearchResult {
+  Candidate: VideoCandidate;
+  Metadata: TrackMetadata;
+}
+
+export interface LeaderboardEntry {
+  SingerName: string;
+  Songs: number;
+  TotalScore: number;
+  AverageScore: number;
+}
+
+export class AddInput {
+  VideoID = "";
+  Title = "";
+  Artist = "";
+  ArtworkURL = "";
+  SingerName = "";
+  constructor(source: Partial<AddInput> = {}) {
+    Object.assign(this, source);
+  }
+}
+
+export interface Settings {
+  GapSeconds: number;
+  CountdownSeconds: number;
+  PreloadCount: number;
+  EndTrimSeconds: number;
+  DisplayMode: string;
+  IconChoice: string;
+  Locale: string;
+}
+
+// Settings is exported as a value too so existing callers can `new Settings(..)`.
+export const Settings = class {
+  constructor(source: Partial<Settings> = {}) {
+    Object.assign(this, getStoredSettings(), source);
+  }
+} as unknown as { new (source?: Partial<Settings>): Settings };
+
+// ---- raw backend payloads ----
+
+interface RawSearchResult {
+  videoId: string;
+  title: string;
+  channel: string;
+  thumbnailUrl: string;
+  durationSecs: number;
+  isKaraoke: boolean;
+  karaokeScore: number;
+  artist?: string;
+  album?: string;
+  artworkUrl?: string;
+}
+
+function mapSearchResult(raw: RawSearchResult): SearchResult {
+  return {
+    Candidate: {
+      VideoID: raw.videoId,
+      Title: raw.title,
+      Channel: raw.channel,
+      ThumbnailURL: raw.thumbnailUrl,
+      Duration: raw.durationSecs * 1e9,
+      IsKaraoke: raw.isKaraoke,
+      KaraokeScore: raw.karaokeScore,
+    },
+    Metadata: {
+      Title: raw.title,
+      Artist: raw.artist ?? "",
+      Album: raw.album ?? "",
+      ArtworkURL: raw.artworkUrl ?? "",
+    },
+  };
+}
+
+// ---- active session credentials (shared across windows via the Go host) ----
+
+let creds: HostSession | null = null;
+
+export function activeCreds(): HostSession | null {
+  return creds;
+}
+
+function setCreds(next: HostSession | null) {
+  creds = next;
+}
+
+export function sseURL(sessionID: number, token: string): string {
+  return `${API_BASE_URL}/sessions/${sessionID}/events?access_token=${encodeURIComponent(token)}`;
+}
+
+// ---- fetch helpers ----
+
+async function request<T>(
+  path: string,
+  init: RequestInit & { hostKey?: boolean } = {},
+): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.hostKey) headers.set("X-Orpheus-Host-Key", HOST_KEY);
+  if (creds?.hostToken)
+    headers.set("Authorization", `Bearer ${creds.hostToken}`);
+  if (init.body) headers.set("Content-Type", "application/json");
+
+  const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+  if (!res.ok) {
+    throw new Error(`${init.method ?? "GET"} ${path} failed: ${res.status}`);
+  }
+  if (res.status === 204) return undefined as T;
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+function requireSession(): HostSession {
+  if (!creds || creds.sessionId <= 0) {
+    throw new Error("no active cloud session");
+  }
+  return creds;
+}
+
+async function getSession(id: number): Promise<Session> {
+  return request<Session>(`/sessions/${id}`);
+}
+
+// ---- App facade: cloud (fetch) + native (Wails) under one surface ----
+
+export const App = {
+  // native passthroughs
+  EmbedBaseURL: () => WailsApp.EmbedBaseURL(),
+  OSTTracks: () => WailsApp.OSTTracks(),
+  Version: () => WailsApp.Version(),
+  ApplyDisplayMode: (mode: string) => WailsApp.ApplyDisplayMode(mode),
+
+  // settings live in localStorage; only the icon swap is native
+  GetSettings: async (): Promise<Settings> => getStoredSettings(),
+  SaveSettings: async (next: Settings): Promise<Settings> => {
+    const saved = storeSettings(next);
+    await WailsApp.ApplyIcon(saved.IconChoice);
+    return saved;
+  },
+  SetAppIcon: async (choice: string): Promise<Settings> => {
+    const saved = storeSettings({ ...getStoredSettings(), IconChoice: choice });
+    await WailsApp.ApplyIcon(choice);
+    return saved;
+  },
+  ApplyStoredIcon: async (): Promise<void> => {
+    await WailsApp.ApplyIcon(getStoredSettings().IconChoice);
+  },
+
+  // cloud session lifecycle
+  StartSession: async (): Promise<Session> => {
+    const existing = await WailsApp.HostSession();
+    if (existing.sessionId > 0) {
+      setCreds(existing);
+      return getSession(existing.sessionId);
+    }
+    const fresh = await request<HostSession>("/sessions", {
+      method: "POST",
+      hostKey: true,
+    });
+    setCreds(fresh);
+    await WailsApp.SetHostSession(new HostSession(fresh));
+    return getSession(fresh.sessionId);
+  },
+  ActiveSession: async (): Promise<Session> => {
+    const held = await WailsApp.HostSession();
+    if (held.sessionId <= 0) throw new Error("no active cloud session");
+    setCreds(held);
+    return getSession(held.sessionId);
+  },
+  EndSession: async (id: number): Promise<Session> => {
+    const sess = await request<Session>(`/sessions/${id}/end`, {
+      method: "POST",
+    });
+    setCreds(null);
+    await WailsApp.ClearHostSession();
+    return sess;
+  },
+  ListSessions: async (): Promise<SessionSummary[]> => {
+    const page = await request<{ sessions: RawSessionSummary[] }>("/sessions", {
+      hostKey: true,
+    });
+    return (page.sessions ?? []).map(mapSummary);
+  },
+  // The cloud API has no session reactivation; "restart" ensures an active
+  // session and resumes playback against it (see Sessions.tsx).
+  RestartSession: async (): Promise<Session> => App.StartSession(),
+
+  // queue
+  QueueList: async (sessionID: number): Promise<QueueItem[]> => {
+    const body = await request<{ items: RawQueueItem[] }>(
+      `/sessions/${sessionID}/queue`,
+    );
+    return (body.items ?? []).map(mapQueueItem);
+  },
+  AddToQueue: async (
+    sessionID: number,
+    input: AddInput,
+  ): Promise<QueueItem> => {
+    const raw = await request<RawQueueItem>(`/sessions/${sessionID}/queue`, {
+      method: "POST",
+      body: JSON.stringify({
+        videoId: input.VideoID,
+        title: input.Title,
+        artist: input.Artist,
+        artworkUrl: input.ArtworkURL,
+        singerName: input.SingerName,
+      }),
+    });
+    return mapQueueItem(raw);
+  },
+  ReorderQueue: async (
+    sessionID: number,
+    orderedIDs: number[],
+  ): Promise<void> => {
+    await request<void>(`/sessions/${sessionID}/queue/reorder`, {
+      method: "POST",
+      body: JSON.stringify({ orderedIds: orderedIDs }),
+    });
+  },
+  RemoveFromQueue: async (id: number): Promise<void> => {
+    const s = requireSession();
+    await request<void>(`/sessions/${s.sessionId}/queue/${id}`, {
+      method: "DELETE",
+    });
+  },
+  // Host queue controls. "done" has no dedicated endpoint; a finished song is
+  // marked done by recording its score, so an un-scored finish is skipped.
+  SetQueueStatus: async (id: number, status: string): Promise<void> => {
+    const s = requireSession();
+    const verb = status === QueueStatus.StatusPlaying ? "play" : "skip";
+    await request<void>(`/sessions/${s.sessionId}/queue/${id}/${verb}`, {
+      method: "POST",
+    });
+  },
+  SetScore: async (id: number, score: number): Promise<void> => {
+    const s = requireSession();
+    await request<void>(`/sessions/${s.sessionId}/queue/${id}/score`, {
+      method: "POST",
+      body: JSON.stringify({ score }),
+    });
+  },
+
+  Leaderboard: async (sessionID: number): Promise<LeaderboardEntry[]> => {
+    const body = await request<{ entries: RawLeaderboardEntry[] }>(
+      `/sessions/${sessionID}/leaderboard`,
+    );
+    return (body.entries ?? []).map((e) => ({
+      SingerName: e.singerName,
+      Songs: e.songs,
+      TotalScore: e.totalScore,
+      AverageScore: e.averageScore,
+    }));
+  },
+
+  Search: async (query: string, limit: number): Promise<SearchResult[]> => {
+    const body = await request<{ results: RawSearchResult[] }>(
+      `/search?q=${encodeURIComponent(query)}&limit=${limit}`,
+      { hostKey: true },
+    );
+    return (body.results ?? []).map(mapSearchResult);
+  },
 };
+
+interface RawSessionSummary {
+  id: number;
+  startedAt: string;
+  endedAt?: string | null;
+  active: boolean;
+  songCount: number;
+}
+
+interface RawLeaderboardEntry {
+  singerName: string;
+  songs: number;
+  totalScore: number;
+  averageScore: number;
+}
+
+function mapSummary(raw: RawSessionSummary): SessionSummary {
+  return {
+    ID: raw.id,
+    StartedAt: raw.startedAt,
+    EndedAt: raw.endedAt ?? null,
+    Active: raw.active,
+    Songs: raw.songCount,
+    TopSinger: "",
+    TopScore: 0,
+  };
+}
+
+// ---- presentation helpers (unchanged behaviour) ----
 
 export function resultArtwork(r: SearchResult): string {
   return r.Metadata.ArtworkURL || r.Candidate.ThumbnailURL;

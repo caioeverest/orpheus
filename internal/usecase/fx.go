@@ -10,5 +10,8 @@ var Module = fx.Module(
 		NewManageQueue,
 		NewGetLeaderboard,
 		NewManageSettings,
+		NewCloudSession,
+		NewManageGuest,
+		NewManagePush,
 	),
 )
