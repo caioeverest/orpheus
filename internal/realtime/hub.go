@@ -26,9 +26,7 @@ var _ domain.Notifier = (*Hub)(nil)
 
 type Hub struct {
 	queue    domain.QueueRepository
-	guests   domain.GuestRepository
 	sessions domain.SessionRepository
-	pusher   domain.UpNextPusher
 	log      *zap.Logger
 
 	mu          sync.Mutex
@@ -38,16 +36,12 @@ type Hub struct {
 
 func NewHub(
 	queue domain.QueueRepository,
-	guests domain.GuestRepository,
 	sessions domain.SessionRepository,
-	pusher domain.UpNextPusher,
 	log *zap.Logger,
 ) *Hub {
 	return &Hub{
 		queue:       queue,
-		guests:      guests,
 		sessions:    sessions,
-		pusher:      pusher,
 		log:         log,
 		topics:      map[int64]map[*Subscription]struct{}{},
 		lastPlaying: map[int64]int64{},
@@ -161,10 +155,9 @@ func (h *Hub) SessionChanged(sessionID int64) {
 	h.mu.Unlock()
 }
 
-// emitPlayingTransition emits now.playing and guest.up-next only when the
-// playing item changes, so the up-next signal fires once per turn (the cue
-// Phase 7 push relies on).
-func (h *Hub) emitPlayingTransition(ctx context.Context, sessionID int64, items []domain.QueueItem) {
+// emitPlayingTransition emits now.playing only when the playing item changes,
+// so live "now playing" updates fire once per turn.
+func (h *Hub) emitPlayingTransition(_ context.Context, sessionID int64, items []domain.QueueItem) {
 	playing := findPlaying(items)
 	var playingID int64
 	if playing != nil {
@@ -185,28 +178,4 @@ func (h *Hub) emitPlayingTransition(ctx context.Context, sessionID int64, items 
 	}
 
 	h.publish(sessionID, Event{Name: EventNowPlaying, Data: nowPlayingPayload{Item: toItem(*playing)}})
-
-	up := nextQueued(items)
-	if up == nil {
-		return
-	}
-	payload := upNextPayload{
-		ItemID:     up.ID,
-		Title:      up.Title,
-		SingerName: up.SingerName,
-		GuestID:    up.GuestID,
-	}
-	if up.GuestID != nil {
-		if guest, err := h.guests.Get(ctx, *up.GuestID); err == nil {
-			payload.DeviceUUID = guest.DeviceUUID
-		}
-	}
-	h.publish(sessionID, Event{Name: EventUpNext, Data: payload})
-
-	// Web Push fires once per transition (this branch only runs when the
-	// playing item changed). The pusher sends asynchronously, so it never
-	// blocks the hub fan-out.
-	if up.GuestID != nil && h.pusher != nil {
-		h.pusher.PushUpNext(*up.GuestID, up.Title, up.SingerName)
-	}
 }

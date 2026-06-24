@@ -13,14 +13,6 @@ const EVENT_NAMES = [
   "session.ended",
 ];
 
-export interface UpNextPayload {
-  itemId: number;
-  title: string;
-  singerName: string;
-  guestId?: number;
-  deviceUuid?: string;
-}
-
 const MAX_BACKOFF_MS = 15000;
 
 // useGuestEvents keeps the live queue in sync over SSE: it applies the initial
@@ -29,13 +21,10 @@ const MAX_BACKOFF_MS = 15000;
 export function useGuestEvents(
   eventsURL: string | null,
   onItems: (items: QueueItem[]) => void,
-  onUpNext?: (payload: UpNextPayload) => void,
   onEnded?: () => void,
 ): void {
   const onItemsRef = useRef(onItems);
   onItemsRef.current = onItems;
-  const onUpNextRef = useRef(onUpNext);
-  onUpNextRef.current = onUpNext;
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
 
@@ -59,21 +48,11 @@ export function useGuestEvents(
       onItemsRef.current(state.items);
     };
 
-    const handleUpNext = (ev: MessageEvent) => {
-      try {
-        const payload = ev.data ? JSON.parse(ev.data) : null;
-        if (payload) onUpNextRef.current?.(payload as UpNextPayload);
-      } catch {
-        // ignore malformed up-next payloads
-      }
-    };
-
     const connect = () => {
       source = new EventSource(eventsURL);
       for (const name of EVENT_NAMES) {
         source.addEventListener(name, handle(name));
       }
-      source.addEventListener("guest.up-next", handleUpNext);
       source.addEventListener("session.ended", () => onEndedRef.current?.());
       source.onopen = () => {
         backoff = 1000;

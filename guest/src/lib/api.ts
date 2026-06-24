@@ -116,25 +116,6 @@ export class GuestClient {
     );
   }
 
-  subscribePush(
-    guestID: number,
-    deviceUuid: string,
-    sub: {
-      endpoint?: string;
-      keys?: { p256dh?: string; auth?: string };
-    },
-  ): Promise<void> {
-    return this.request<void>(
-      "POST",
-      `/sessions/${this.sessionID}/guests/${guestID}/push`,
-      {
-        deviceUuid,
-        endpoint: sub.endpoint,
-        keys: { p256dh: sub.keys?.p256dh, auth: sub.keys?.auth },
-      },
-    );
-  }
-
   removeSong(deviceUuid: string, itemID: number): Promise<void> {
     return this.request<void>(
       "DELETE",

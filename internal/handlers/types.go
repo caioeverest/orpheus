@@ -55,15 +55,6 @@ type guestResponse struct {
 	DeviceUUID string `json:"deviceUuid"`
 }
 
-type pushSubscribeRequest struct {
-	DeviceUUID string `json:"deviceUuid"`
-	Endpoint   string `json:"endpoint"`
-	Keys       struct {
-		P256dh string `json:"p256dh"`
-		Auth   string `json:"auth"`
-	} `json:"keys"`
-}
-
 type addQueueRequest struct {
 	VideoID    string `json:"videoId"`
 	Title      string `json:"title"`

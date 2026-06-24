@@ -34,8 +34,7 @@ func newHarness(t *testing.T) *harness {
 	store := newFakeSessionStore()
 	queue := newFakeQueueRepo()
 	guests := newFakeGuestRepo()
-	pushRepo := newFakePushRepo()
-	hub := realtime.NewHub(queue, guests, store, nil, zap.NewNop())
+	hub := realtime.NewHub(queue, store, zap.NewNop())
 
 	cfg := serverconfig.Config{HostKey: testHostKey, PublicURL: "https://orpheus.everest.codes"}
 	authz := NewAuth(cfg, store)
@@ -48,7 +47,6 @@ func newHarness(t *testing.T) *harness {
 		usecase.NewManageGuest(guests),
 		usecase.NewSearchSongs(fakeSearcher{}, fakeMetadata{}),
 		usecase.NewGetLeaderboard(queue),
-		usecase.NewManagePush(guests, pushRepo),
 		hub,
 		zap.NewNop(),
 	)
@@ -170,40 +168,6 @@ func TestCreateSessionRequiresHostKey(t *testing.T) {
 	stored := h.store.hostHash[resp.SessionID]
 	if stored == resp.HostToken || stored == "" {
 		t.Fatalf("host token not hashed at rest: stored=%q", stored)
-	}
-}
-
-func TestSubscribePushStoresOwnSubscription(t *testing.T) {
-	h := newHarness(t)
-	id, sessionToken, _ := h.createSession(t)
-	guestID := h.joinGuest(t, id, sessionToken, "device-a", "Alice")
-
-	body := pushSubscribeRequest{DeviceUUID: "device-a", Endpoint: "https://push/a"}
-	body.Keys.P256dh = "p"
-	body.Keys.Auth = "a"
-	rec := h.do(t, http.MethodPost,
-		"/sessions/"+itoa(id)+"/guests/"+itoa(guestID)+"/push",
-		reqOpts{bearer: sessionToken, body: body})
-	if rec.Code != http.StatusNoContent {
-		t.Fatalf("subscribe own: status %d body %s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestSubscribePushRejectsAnotherGuest(t *testing.T) {
-	h := newHarness(t)
-	id, sessionToken, _ := h.createSession(t)
-	h.joinGuest(t, id, sessionToken, "device-a", "Alice")
-	bobID := h.joinGuest(t, id, sessionToken, "device-b", "Bob")
-
-	// Alice's device tries to register a push subscription against Bob's guest id.
-	body := pushSubscribeRequest{DeviceUUID: "device-a", Endpoint: "https://push/a"}
-	body.Keys.P256dh = "p"
-	body.Keys.Auth = "a"
-	rec := h.do(t, http.MethodPost,
-		"/sessions/"+itoa(id)+"/guests/"+itoa(bobID)+"/push",
-		reqOpts{bearer: sessionToken, body: body})
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("subscribe for another guest: status %d, want 403", rec.Code)
 	}
 }
 

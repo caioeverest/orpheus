@@ -156,7 +156,7 @@ Project layout:
 - `frontend/` — the React + TypeScript + Tailwind UI.
 - `ost/` — the between‑song interlude tracks (bundled into the app).
 - `guest/` — the lean React guest web app the cloud server serves at `/s/{token}`.
-- `cmd/` — the cloud server's cobra commands (`serve`, `migrator`, `vapid-keys`).
+- `cmd/` — the cloud server's cobra commands (`serve`, `migrator`).
 - All your data lives in your OS config folder (e.g. `~/.config/orpheus`).
 
 ---
@@ -164,7 +164,7 @@ Project layout:
 ## ☁️ Cloud deploy (Heroku)
 
 The desktop app is a thin client for a small cloud backend (search, sessions,
-queue, scores, guest QR sessions, Web Push). The backend runs on Heroku's
+queue, scores, guest QR sessions). The backend runs on Heroku's
 container stack at **https://orpheus.everest.codes**, built from the
 multi‑stage [`Dockerfile`](./Dockerfile) (slim Debian base with the `yt-dlp`
 standalone binary baked in — it cannot be distroless because the server execs
@@ -189,17 +189,6 @@ Then finish the **DNS CNAME** the script prints (point
 `orpheus` → the Heroku DNS target at your DNS provider) and wait ~45 min for
 Let's Encrypt to issue the cert (`heroku certs:auto -a orpheus`).
 
-### VAPID keys (Web Push)
-
-The "you're up next" push needs a VAPID key pair. `setup-deploy.sh` mints and
-sets them automatically when a Go toolchain is available; otherwise set them by
-hand (never commit the private key):
-
-```bash
-KEYS=$(mise exec -- go run -tags server . vapid-keys)
-heroku config:set -a orpheus $KEYS   # ORPHEUS_VAPID_PUBLIC/PRIVATE
-```
-
 ### Config vars
 
 | Var | Source |
@@ -208,7 +197,6 @@ heroku config:set -a orpheus $KEYS   # ORPHEUS_VAPID_PUBLIC/PRIVATE
 | `DATABASE_URL` | the `essential-0` Postgres add‑on |
 | `ORPHEUS_HOST_KEY` | minted by `setup-deploy.sh` (desktop host auth) |
 | `ORPHEUS_PUBLIC_URL` | `https://orpheus.everest.codes` (encoded into every QR) |
-| `ORPHEUS_VAPID_PUBLIC` / `ORPHEUS_VAPID_PRIVATE` | `vapid-keys` |
 | `ENV` | `prod` |
 
 ### Cutting a release

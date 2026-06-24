@@ -6,7 +6,6 @@ const (
 	EventSnapshot     = "snapshot"
 	EventQueueChanged = "queue.changed"
 	EventNowPlaying   = "now.playing"
-	EventUpNext       = "guest.up-next"
 	EventSessionEnded = "session.ended"
 )
 
@@ -45,16 +44,6 @@ type nowPlayingPayload struct {
 	Item Item `json:"item"`
 }
 
-// upNextPayload carries enough identity for Phase 7 push: the guest target and
-// the item that is about to play.
-type upNextPayload struct {
-	ItemID     int64  `json:"itemId"`
-	Title      string `json:"title"`
-	SingerName string `json:"singerName"`
-	GuestID    *int64 `json:"guestId,omitempty"`
-	DeviceUUID string `json:"deviceUuid,omitempty"`
-}
-
 type sessionEndedPayload struct {
 	SessionID int64 `json:"sessionId"`
 }
@@ -86,15 +75,6 @@ func toItems(items []domain.QueueItem) []Item {
 func findPlaying(items []domain.QueueItem) *domain.QueueItem {
 	for i := range items {
 		if items[i].Status == domain.StatusPlaying {
-			return &items[i]
-		}
-	}
-	return nil
-}
-
-func nextQueued(items []domain.QueueItem) *domain.QueueItem {
-	for i := range items {
-		if items[i].Status == domain.StatusQueued {
 			return &items[i]
 		}
 	}

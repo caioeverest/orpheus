@@ -271,53 +271,6 @@ func (r *fakeGuestRepo) ListPendingItems(_ context.Context, _ int64) ([]domain.Q
 	return nil, nil
 }
 
-type fakePushRepo struct {
-	seq  int64
-	rows map[int64]domain.PushSubscription
-}
-
-func newFakePushRepo() *fakePushRepo {
-	return &fakePushRepo{rows: map[int64]domain.PushSubscription{}}
-}
-
-func (r *fakePushRepo) Upsert(
-	_ context.Context, sub domain.PushSubscription,
-) (domain.PushSubscription, error) {
-	for id, s := range r.rows {
-		if s.GuestID == sub.GuestID && s.Endpoint == sub.Endpoint {
-			s.P256dh = sub.P256dh
-			s.Auth = sub.Auth
-			r.rows[id] = s
-			return s, nil
-		}
-	}
-	r.seq++
-	sub.ID = r.seq
-	r.rows[sub.ID] = sub
-	return sub, nil
-}
-
-func (r *fakePushRepo) ListByGuest(
-	_ context.Context, guestID int64,
-) ([]domain.PushSubscription, error) {
-	var out []domain.PushSubscription
-	for _, s := range r.rows {
-		if s.GuestID == guestID {
-			out = append(out, s)
-		}
-	}
-	return out, nil
-}
-
-func (r *fakePushRepo) DeleteByEndpoint(_ context.Context, endpoint string) error {
-	for id, s := range r.rows {
-		if s.Endpoint == endpoint {
-			delete(r.rows, id)
-		}
-	}
-	return nil
-}
-
 type fakeSearcher struct{}
 
 func (fakeSearcher) Search(_ context.Context, _ string, _ int) ([]domain.VideoCandidate, error) {

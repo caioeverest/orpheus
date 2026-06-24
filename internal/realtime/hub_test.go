@@ -3,7 +3,6 @@ package realtime
 import (
 	"context"
 	"runtime"
-	"sync"
 	"testing"
 	"time"
 
@@ -12,31 +11,8 @@ import (
 	"github.com/caioeverest/orpheus/internal/domain"
 )
 
-func newTestHub(q domain.QueueRepository, g domain.GuestRepository, s domain.SessionRepository) *Hub {
-	return NewHub(q, g, s, &countingPusher{}, zap.NewNop())
-}
-
-type pushCall struct {
-	guestID int64
-	title   string
-	singer  string
-}
-
-type countingPusher struct {
-	mu    sync.Mutex
-	calls []pushCall
-}
-
-func (p *countingPusher) PushUpNext(guestID int64, title, singerName string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.calls = append(p.calls, pushCall{guestID, title, singerName})
-}
-
-func (p *countingPusher) count() int {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return len(p.calls)
+func newTestHub(q domain.QueueRepository, _ domain.GuestRepository, s domain.SessionRepository) *Hub {
+	return NewHub(q, s, zap.NewNop())
 }
 
 func recv(t *testing.T, sub *Subscription) Event {
@@ -154,17 +130,6 @@ func TestQueueChangedEmitsTransitionOnce(t *testing.T) {
 	if got := recv(t, sub); got.Name != EventNowPlaying {
 		t.Fatalf("second event = %q, want now.playing", got.Name)
 	}
-	up := recv(t, sub)
-	if up.Name != EventUpNext {
-		t.Fatalf("third event = %q, want guest.up-next", up.Name)
-	}
-	payload, ok := up.Data.(upNextPayload)
-	if !ok {
-		t.Fatalf("up-next payload type = %T", up.Data)
-	}
-	if payload.ItemID != 2 || payload.DeviceUUID != "dev-bob" || payload.GuestID == nil {
-		t.Fatalf("up-next payload missing identity: %+v", payload)
-	}
 
 	// A second change with the same playing item must not re-emit now.playing.
 	h.QueueChanged(1)
@@ -175,38 +140,6 @@ func TestQueueChangedEmitsTransitionOnce(t *testing.T) {
 	case ev := <-sub.Events():
 		t.Fatalf("unexpected extra event on stable playing item: %q", ev.Name)
 	default:
-	}
-}
-
-func TestUpNextPushesExactlyOncePerTransition(t *testing.T) {
-	guestID := int64(42)
-	q := &fakeQueue{items: []domain.QueueItem{
-		{ID: 1, SessionID: 1, Status: domain.StatusPlaying, Title: "Now"},
-		{ID: 2, SessionID: 1, Status: domain.StatusQueued, Title: "Next", SingerName: "Bob", GuestID: &guestID},
-	}}
-	g := &fakeGuests{guest: domain.Guest{ID: guestID, DeviceUUID: "dev-bob"}}
-	pusher := &countingPusher{}
-	h := NewHub(q, g, &fakeSessions{}, pusher, zap.NewNop())
-
-	// Two changes with the same playing item: push must fire once, not twice.
-	h.QueueChanged(1)
-	h.QueueChanged(1)
-
-	if got := pusher.count(); got != 1 {
-		t.Fatalf("push fired %d times, want exactly one per transition", got)
-	}
-	if call := pusher.calls[0]; call.guestID != guestID || call.title != "Next" || call.singer != "Bob" {
-		t.Fatalf("push call = %+v, want next guest's identity", call)
-	}
-
-	// Advancing the stage (a real new transition) pushes again.
-	q.items = []domain.QueueItem{
-		{ID: 1, SessionID: 1, Status: domain.StatusDone, Title: "Now"},
-		{ID: 2, SessionID: 1, Status: domain.StatusPlaying, Title: "Next", SingerName: "Bob", GuestID: &guestID},
-	}
-	h.QueueChanged(1)
-	if got := pusher.count(); got != 1 {
-		t.Fatalf("push fired %d times after advancing with no next guest, want still 1", got)
 	}
 }
 

@@ -17,8 +17,6 @@
 #   - jq     available (parses Heroku JSON outputs)
 #   - run from inside the orpheus repo checkout (the git remote tells gh
 #     which repo to configure)
-#   - go (via mise) available IF you want VAPID keys minted automatically;
-#     otherwise the script prints how to set them manually.
 #
 # Defaults target the cheapest viable Heroku setup:
 #   - 1× heroku-postgresql:essential-0  ($5/mo)
@@ -130,15 +128,6 @@ REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || true)
 [[ -n "$REPO" ]] || fail "could not resolve current github repository — are you inside a checkout with a github remote?"
 ok "repo:   $REPO"
 
-# A go toolchain (preferably via mise) lets us mint VAPID keys with the app's
-# own `vapid-keys` subcommand. Resolve a runner now; empty means "not available".
-GO_RUN=""
-if command -v mise >/dev/null 2>&1 && mise exec -- go version >/dev/null 2>&1; then
-	GO_RUN="mise exec -- go"
-elif command -v go >/dev/null 2>&1; then
-	GO_RUN="go"
-fi
-
 PUBLIC_URL="https://${PROD_HOSTNAME}"
 [[ "$PROD_HOSTNAME" == "${PROD_APP}.herokuapp.com" ]] && PUBLIC_URL="https://${PROD_APP}.herokuapp.com"
 
@@ -218,48 +207,12 @@ if [[ -z "$HOST_KEY" ]]; then
 	info "minted a fresh ORPHEUS_HOST_KEY (first-time setup)"
 fi
 
-# VAPID keys resolution (rotating them invalidates every stored push
-# subscription, so reuse aggressively):
-#   1. caller-supplied env vars (both must be set)
-#   2. existing pair on the prod app
-#   3. mint a fresh pair with the app's own `vapid-keys` subcommand (needs go)
-VAPID_PUBLIC="${ORPHEUS_VAPID_PUBLIC:-}"
-VAPID_PRIVATE="${ORPHEUS_VAPID_PRIVATE:-}"
-if [[ -z "$VAPID_PUBLIC" || -z "$VAPID_PRIVATE" ]]; then
-	EXIST_PUB=$(heroku config:get ORPHEUS_VAPID_PUBLIC -a "$PROD_APP" 2>/dev/null || true)
-	EXIST_PRIV=$(heroku config:get ORPHEUS_VAPID_PRIVATE -a "$PROD_APP" 2>/dev/null || true)
-	if [[ -n "$EXIST_PUB" && -n "$EXIST_PRIV" ]]; then
-		VAPID_PUBLIC="$EXIST_PUB"
-		VAPID_PRIVATE="$EXIST_PRIV"
-		info "reusing existing VAPID key pair from ${PROD_APP}"
-	fi
-fi
-if [[ -z "$VAPID_PUBLIC" || -z "$VAPID_PRIVATE" ]]; then
-	if [[ -n "$GO_RUN" ]]; then
-		info "minting a fresh VAPID key pair via 'vapid-keys'…"
-		VAPID_OUT=$($GO_RUN run -tags server . vapid-keys)
-		VAPID_PUBLIC=$(echo "$VAPID_OUT" | sed -n 's/^ORPHEUS_VAPID_PUBLIC=//p')
-		VAPID_PRIVATE=$(echo "$VAPID_OUT" | sed -n 's/^ORPHEUS_VAPID_PRIVATE=//p')
-		[[ -n "$VAPID_PUBLIC" && -n "$VAPID_PRIVATE" ]] || fail "could not parse VAPID keys from 'vapid-keys' output"
-		ok "minted a fresh VAPID key pair"
-	else
-		warn "no go toolchain found — skipping VAPID key generation.
-   Web Push will be disabled until you set them. Mint and set later with:
-     KEYS=\$(mise exec -- go run -tags server . vapid-keys)
-     heroku config:set -a $PROD_APP \$KEYS"
-	fi
-fi
-
 info "setting config on ${PROD_APP}…"
-declare -a CFG=(
-	ENV=prod
-	"ORPHEUS_HOST_KEY=$HOST_KEY"
-	"ORPHEUS_PUBLIC_URL=$PUBLIC_URL"
-)
-[[ -n "$VAPID_PUBLIC" ]] && CFG+=("ORPHEUS_VAPID_PUBLIC=$VAPID_PUBLIC")
-[[ -n "$VAPID_PRIVATE" ]] && CFG+=("ORPHEUS_VAPID_PRIVATE=$VAPID_PRIVATE")
-heroku config:set -a "$PROD_APP" "${CFG[@]}" >/dev/null
-ok "$PROD_APP: ENV=prod, ORPHEUS_HOST_KEY (hidden), ORPHEUS_PUBLIC_URL=$PUBLIC_URL, VAPID keys ${VAPID_PUBLIC:+(set)}${VAPID_PUBLIC:-(unset)}"
+heroku config:set -a "$PROD_APP" \
+	ENV=prod \
+	"ORPHEUS_HOST_KEY=$HOST_KEY" \
+	"ORPHEUS_PUBLIC_URL=$PUBLIC_URL" >/dev/null
+ok "$PROD_APP: ENV=prod, ORPHEUS_HOST_KEY (hidden), ORPHEUS_PUBLIC_URL=$PUBLIC_URL"
 
 info "web dyno is NOT created here — it materialises on first release.
    release.yml pins it to '$DYNO_TIER' via 'heroku ps:scale web=1:$DYNO_TIER'
@@ -365,8 +318,7 @@ ${BOLD}heroku${RESET}
   postgres:    ${POSTGRES_TIER} (${PROD_PG})
   monthly:     ~\$10  (1× \$5 essential-0 postgres + \$5 eco-hours pool)
   config:      ENV=prod, ORPHEUS_HOST_KEY (hidden),
-               ORPHEUS_PUBLIC_URL=${PUBLIC_URL},
-               ORPHEUS_VAPID_PUBLIC/PRIVATE ${VAPID_PUBLIC:+(set)}${VAPID_PUBLIC:-(UNSET — see warning above)}
+               ORPHEUS_PUBLIC_URL=${PUBLIC_URL}
 
 ${BOLD}github${RESET}
   repo:        $REPO
@@ -379,13 +331,12 @@ ${BOLD}github${RESET}
 ${BOLD}next steps${RESET}
   1. (if PROD_HOSTNAME is a custom domain) finish the DNS CNAME record
      printed above; wait ~45 min for ACM to issue the cert.
-  2. (if VAPID keys were not set) mint + set them as shown above.
-  3. Cut a release tag:
+  2. Cut a release tag:
        git tag -a v0.1.0 -m 'first cloud release' && git push origin v0.1.0
        gh release create v0.1.0 --generate-notes
-  4. release.yml builds the prod image, pushes to ${PROD_APP}'s container
+  3. release.yml builds the prod image, pushes to ${PROD_APP}'s container
      registry, releases it, and pins the web dyno to ${DYNO_TIER}.
-  5. migrate.yml runs in parallel — only invokes 'migrator up' if
+  4. migrate.yml runs in parallel — only invokes 'migrator up' if
      migrations/ changed between this tag and the prior one.
 
   Revoke the GitHub-Actions Heroku API key later:

@@ -9,7 +9,7 @@ func clearEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{
 		"ENV", "PORT", "DATABASE_URL", "ORPHEUS_HOST_KEY",
-		"ORPHEUS_PUBLIC_URL", "ORPHEUS_VAPID_PUBLIC", "ORPHEUS_VAPID_PRIVATE",
+		"ORPHEUS_PUBLIC_URL",
 	} {
 		if err := os.Unsetenv(k); err != nil {
 			t.Fatalf("unset %s: %v", k, err)
@@ -54,12 +54,10 @@ func TestLoad(t *testing.T) {
 		{
 			name: "all values read from env",
 			env: map[string]string{
-				"PORT":                  "9090",
-				"DATABASE_URL":          "postgres://u:p@h:5432/db",
-				"ORPHEUS_HOST_KEY":      "secret-host-key",
-				"ORPHEUS_PUBLIC_URL":    "https://example.test/",
-				"ORPHEUS_VAPID_PUBLIC":  "pub",
-				"ORPHEUS_VAPID_PRIVATE": "priv",
+				"PORT":               "9090",
+				"DATABASE_URL":       "postgres://u:p@h:5432/db",
+				"ORPHEUS_HOST_KEY":   "secret-host-key",
+				"ORPHEUS_PUBLIC_URL": "https://example.test/",
 			},
 			check: func(t *testing.T, c Config) {
 				if c.Port != 9090 {
@@ -73,9 +71,6 @@ func TestLoad(t *testing.T) {
 				}
 				if c.PublicURL != "https://example.test" {
 					t.Errorf("PublicURL = %q, want trailing slash trimmed", c.PublicURL)
-				}
-				if c.VAPIDPublic != "pub" || c.VAPIDKey != "priv" {
-					t.Errorf("VAPID = %q/%q", c.VAPIDPublic, c.VAPIDKey)
 				}
 			},
 		},

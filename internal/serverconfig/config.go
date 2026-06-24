@@ -19,8 +19,6 @@ type Config struct {
 	DatabaseURL string `env:"DATABASE_URL"`
 	HostKey     string `env:"ORPHEUS_HOST_KEY"`
 	PublicURL   string `env:"ORPHEUS_PUBLIC_URL" envDefault:"https://orpheus.everest.codes"`
-	VAPIDPublic string `env:"ORPHEUS_VAPID_PUBLIC"`
-	VAPIDKey    string `env:"ORPHEUS_VAPID_PRIVATE"`
 }
 
 func (c Config) Addr() string {

@@ -78,7 +78,3 @@ run = "docker compose -f docker-compose.dev.yml down"
 description = "Run the cloud server via go against the dev Postgres (needs `mise run db:up`)"
 run = "go run -tags server . serve"
 env = { DATABASE_URL = "postgres://orpheus:orpheus@localhost:5432/orpheus?sslmode=disable", PORT = "8080", ORPHEUS_HOST_KEY = "dev-host-key", ORPHEUS_PUBLIC_URL = "http://localhost:8080" }
-
-[tasks.vapid]
-description = "Generate a VAPID key pair for Web Push"
-run = "go run -tags server . vapid-keys"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { GuestClient } from "./lib/api";
 import { makeT, normalizeLocale, type Locale } from "./lib/i18n";
 import {
@@ -9,13 +9,11 @@ import {
 } from "./lib/device";
 import type { QueueItem } from "./lib/models";
 import { myPending, nowPlaying, positionInLine } from "./lib/position";
-import { useGuestEvents, type UpNextPayload } from "./lib/useGuestEvents";
+import { useGuestEvents } from "./lib/useGuestEvents";
 import NameCapture from "./components/NameCapture";
 import NowPlayingBar from "./components/NowPlayingBar";
 import SearchView from "./components/SearchView";
 import MySongs from "./components/MySongs";
-import NotifyButton from "./components/NotifyButton";
-import UpNextBanner from "./components/UpNextBanner";
 
 type Phase =
   | { kind: "loading" }
@@ -35,11 +33,8 @@ export default function App() {
   const [guest, setGuest] = useState<{ id: number; name: string } | null>(null);
   const [items, setItems] = useState<QueueItem[]>([]);
   const [tab, setTab] = useState<Tab>("search");
-  const [upNext, setUpNext] = useState(false);
   const [locale, setLocale] = useState<Locale>("en");
   const t = useMemo(() => makeT(locale), [locale]);
-  const guestRef = useRef<{ id: number; name: string } | null>(null);
-  guestRef.current = guest;
 
   useEffect(() => {
     if (!token) {
@@ -84,18 +79,8 @@ export default function App() {
   const eventsURL =
     client && phase.kind === "ready" ? client.eventsURL() : null;
 
-  // In-page fallback: when this guest becomes next and the tab is open, flash a
-  // banner and buzz the phone (Web Push covers the backgrounded/locked case).
-  const onUpNext = useCallback((payload: UpNextPayload) => {
-    const me = guestRef.current;
-    if (!me || payload.guestId !== me.id) return;
-    setUpNext(true);
-    if (document.visibilityState === "visible" && "vibrate" in navigator) {
-      navigator.vibrate([200, 100, 200]);
-    }
-  }, []);
   const onEnded = useCallback(() => setPhase({ kind: "ended" }), []);
-  useGuestEvents(eventsURL, setItems, onUpNext, onEnded);
+  useGuestEvents(eventsURL, setItems, onEnded);
 
   const refreshQueue = () => {
     client
@@ -158,8 +143,6 @@ export default function App() {
         <NowPlayingBar nowPlaying={playing} myPosition={myPosition} t={t} />
       </header>
 
-      {upNext && <UpNextBanner onDismiss={() => setUpNext(false)} t={t} />}
-
       <main className="flex-1 overflow-y-auto">
         {tab === "search" ? (
           <SearchView
@@ -170,24 +153,14 @@ export default function App() {
             t={t}
           />
         ) : (
-          <>
-            <div className="px-4 pt-4">
-              <NotifyButton
-                client={client}
-                guestID={guest.id}
-                deviceUuid={device}
-                t={t}
-              />
-            </div>
-            <MySongs
-              client={client}
-              deviceUuid={device}
-              items={items}
-              mine={mine}
-              onChanged={refreshQueue}
-              t={t}
-            />
-          </>
+          <MySongs
+            client={client}
+            deviceUuid={device}
+            items={items}
+            mine={mine}
+            onChanged={refreshQueue}
+            t={t}
+          />
         )}
       </main>
 

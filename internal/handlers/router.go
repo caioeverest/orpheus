@@ -17,7 +17,6 @@ type Router struct {
 	guests      *usecase.ManageGuest
 	search      *usecase.SearchSongs
 	leaderboard *usecase.GetLeaderboard
-	push        *usecase.ManagePush
 	hub         *realtime.Hub
 	log         *zap.Logger
 }
@@ -30,7 +29,6 @@ func NewRouter(
 	guests *usecase.ManageGuest,
 	search *usecase.SearchSongs,
 	leaderboard *usecase.GetLeaderboard,
-	push *usecase.ManagePush,
 	hub *realtime.Hub,
 	log *zap.Logger,
 ) *Router {
@@ -42,7 +40,6 @@ func NewRouter(
 		guests:      guests,
 		search:      search,
 		leaderboard: leaderboard,
-		push:        push,
 		hub:         hub,
 		log:         log,
 	}
@@ -50,7 +47,6 @@ func NewRouter(
 
 func (r *Router) Register(engine *gin.Engine) {
 	engine.GET("/search", r.auth.RequireSearchAccess(), r.searchSongs)
-	engine.GET("/api/vapid-public-key", r.vapidPublicKey)
 
 	engine.POST("/sessions", r.auth.RequireHostKey(), r.createSession)
 	engine.GET("/sessions", r.auth.RequireHostKey(), r.listSessions)
@@ -62,7 +58,6 @@ func (r *Router) Register(engine *gin.Engine) {
 		s.POST("/end", r.auth.RequireHostControl(), r.endSession)
 
 		s.POST("/guests", r.auth.RequireSessionAccess(), r.joinGuest)
-		s.POST("/guests/:guest/push", r.auth.RequireSessionAccess(), r.subscribePush)
 
 		s.GET("/queue", r.auth.RequireSessionAccess(), r.listQueue)
 		s.POST("/queue", r.auth.RequireSessionAccess(), r.appendQueue)

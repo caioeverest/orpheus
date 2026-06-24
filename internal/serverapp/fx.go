@@ -11,7 +11,6 @@ import (
 	"github.com/caioeverest/orpheus/internal/handlers"
 	"github.com/caioeverest/orpheus/internal/httpserver"
 	"github.com/caioeverest/orpheus/internal/metadata"
-	"github.com/caioeverest/orpheus/internal/push"
 	"github.com/caioeverest/orpheus/internal/realtime"
 	"github.com/caioeverest/orpheus/internal/repository/postgres"
 	"github.com/caioeverest/orpheus/internal/serverconfig"
@@ -30,7 +29,6 @@ var Module = fx.Options(
 	postgres.Module,
 	tools.Module,
 	metadata.Module,
-	push.Module,
 	realtime.Module,
 	usecase.Module,
 	httpserver.Module,

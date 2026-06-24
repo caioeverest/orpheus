@@ -42,7 +42,7 @@ FROM debian:bookworm-slim AS runtime
 # yt-dlp ships per-arch self-contained PyInstaller binaries; pick the matching
 # one so the runtime image works natively on both.
 ARG TARGETARCH
-# ca-certificates: TLS to YouTube/push services. ffmpeg: yt-dlp post-processing.
+# ca-certificates: TLS to YouTube. ffmpeg: yt-dlp post-processing.
 # The yt-dlp_linux* release assets bundle their own Python, so no system
 # python3 is required.
 RUN apt-get update \

@@ -26,28 +26,12 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     "search.failed": "Search failed",
     "search.addError": "Could not add song",
     "aria.add": "Add {title}",
+    "aria.preview": "Preview {title}",
 
     "mysongs.empty":
       "You haven't queued any songs yet. Head to Search to add one.",
     "mysongs.removeError": "Could not remove",
     "aria.remove": "Remove {title}",
-
-    "notify.iosPrefix": "📲 To get buzzed when you're up, tap ",
-    "notify.iosAction": "Share → Add to Home Screen",
-    "notify.iosSuffix":
-      ", then open Orpheus from your home screen. Until then we'll flash a banner in-app.",
-    "notify.unsupported":
-      "This browser can't send lock-screen alerts — keep this tab open and we'll flash a banner when you're next.",
-    "notify.subscribed": "🔔 You'll get a buzz right before your turn.",
-    "notify.denied":
-      "Notifications are blocked. Enable them in your browser settings to get buzzed before your turn.",
-    "notify.enabling": "Enabling…",
-    "notify.cta": "🔔 Notify me when I'm up",
-    "notify.error": "Couldn't enable notifications. Try again.",
-
-    "upnext.title": "You're up next!",
-    "upnext.hint": "Get to the stage — your song is about to start.",
-    "common.dismiss": "Dismiss",
 
     "tab.search": "Search",
     "tab.mine": "My songs",
@@ -80,28 +64,12 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     "search.failed": "Falha na busca",
     "search.addError": "Não foi possível adicionar a música",
     "aria.add": "Adicionar {title}",
+    "aria.preview": "Pré-visualizar {title}",
 
     "mysongs.empty":
       "Você ainda não adicionou músicas. Vá em Buscar para adicionar uma.",
     "mysongs.removeError": "Não foi possível remover",
     "aria.remove": "Remover {title}",
-
-    "notify.iosPrefix": "📲 Para ser avisado quando for sua vez, toque em ",
-    "notify.iosAction": "Compartilhar → Adicionar à Tela de Início",
-    "notify.iosSuffix":
-      ", e abra o Orpheus pela tela de início. Até lá, mostraremos um aviso no app.",
-    "notify.unsupported":
-      "Este navegador não envia alertas na tela de bloqueio — deixe esta aba aberta e mostraremos um aviso quando for sua vez.",
-    "notify.subscribed": "🔔 Você receberá um aviso pouco antes da sua vez.",
-    "notify.denied":
-      "As notificações estão bloqueadas. Ative-as nas configurações do navegador para ser avisado antes da sua vez.",
-    "notify.enabling": "Ativando…",
-    "notify.cta": "🔔 Avise-me quando for minha vez",
-    "notify.error": "Não foi possível ativar as notificações. Tente novamente.",
-
-    "upnext.title": "Você é o próximo!",
-    "upnext.hint": "Vá para o palco — sua música está prestes a começar.",
-    "common.dismiss": "Dispensar",
 
     "tab.search": "Buscar",
     "tab.mine": "Minhas músicas",

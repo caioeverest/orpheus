@@ -34,7 +34,7 @@ func newTestPool(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("migrate up: %v", err)
 	}
 	if _, err := pool.Exec(ctx,
-		`TRUNCATE push_subscriptions, queue_items, guests, sessions RESTART IDENTITY CASCADE`); err != nil {
+		`TRUNCATE queue_items, guests, sessions RESTART IDENTITY CASCADE`); err != nil {
 		pool.Close()
 		t.Fatalf("truncate: %v", err)
 	}
@@ -224,57 +224,6 @@ func TestGuestUpsertAndPendingItems(t *testing.T) {
 
 	if _, err := guests.Get(ctx, 9999); !errors.Is(err, domain.ErrGuestNotFound) {
 		t.Fatalf("Get missing = %v, want ErrGuestNotFound", err)
-	}
-}
-
-func TestPushSubscriptionUpsertListAndPrune(t *testing.T) {
-	ctx := context.Background()
-	pool := newTestPool(t)
-	sessions := NewSessionRepo(pool)
-	guests := NewGuestRepo(pool)
-	push := NewPushRepo(pool)
-
-	sess, err := sessions.Create(ctx)
-	if err != nil {
-		t.Fatalf("create session: %v", err)
-	}
-	g, err := guests.Upsert(ctx, sess.ID, "device-1", "Mari")
-	if err != nil {
-		t.Fatalf("upsert guest: %v", err)
-	}
-
-	first, err := push.Upsert(ctx, domain.PushSubscription{
-		GuestID: g.ID, Endpoint: "https://push.example/abc", P256dh: "p1", Auth: "a1",
-	})
-	if err != nil {
-		t.Fatalf("upsert sub: %v", err)
-	}
-
-	// Re-subscribing the same endpoint refreshes keys in place (no duplicate).
-	again, err := push.Upsert(ctx, domain.PushSubscription{
-		GuestID: g.ID, Endpoint: "https://push.example/abc", P256dh: "p2", Auth: "a2",
-	})
-	if err != nil {
-		t.Fatalf("re-upsert sub: %v", err)
-	}
-	if again.ID != first.ID || again.P256dh != "p2" || again.Auth != "a2" {
-		t.Fatalf("upsert did not refresh in place: %+v", again)
-	}
-
-	subs, err := push.ListByGuest(ctx, g.ID)
-	if err != nil {
-		t.Fatalf("list: %v", err)
-	}
-	if len(subs) != 1 || subs[0].Endpoint != "https://push.example/abc" {
-		t.Fatalf("subs = %+v, want one endpoint", subs)
-	}
-
-	if err := push.DeleteByEndpoint(ctx, "https://push.example/abc"); err != nil {
-		t.Fatalf("prune: %v", err)
-	}
-	subs, _ = push.ListByGuest(ctx, g.ID)
-	if len(subs) != 0 {
-		t.Fatalf("after prune = %+v, want empty", subs)
 	}
 }
 
