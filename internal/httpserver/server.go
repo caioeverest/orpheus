@@ -26,6 +26,7 @@ func NewServer(cfg serverconfig.Config, log *zap.Logger) *Server {
 	gin.SetMode(gin.ReleaseMode)
 	engine := gin.New()
 	engine.Use(gin.Recovery())
+	engine.Use(cors())
 
 	return &Server{
 		engine: engine,
