@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { App, type LeaderboardEntry } from "../lib/api";
+import { topEntries } from "../lib/leaderboard";
 import { useT } from "../lib/i18n";
 import ScoreboardList from "./ScoreboardList";
 
@@ -38,12 +39,15 @@ export default function EndScoreboard() {
   }
 
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-black/85 px-6">
+    <div
+      className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-black/85 px-6"
+      style={{ zoom: 0.85 }}
+    >
       <h2 className="text-9xl font-black tracking-tight text-neutral-100">
         {t("leaderboard.title")}
       </h2>
       <div className="w-full max-w-6xl">
-        <ScoreboardList entries={entries} size="lg" />
+        <ScoreboardList entries={topEntries(entries)} size="lg" />
       </div>
     </div>
   );

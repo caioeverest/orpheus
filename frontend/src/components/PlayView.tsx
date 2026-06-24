@@ -1,4 +1,5 @@
-import type { QueueItem, Settings } from "../lib/api";
+import { useEffect, useState } from "react";
+import { IS_DEV, type QueueItem, type Settings } from "../lib/api";
 import { usePlayback } from "../lib/usePlayback";
 import { useT } from "../lib/i18n";
 import PlaylistStrip from "./PlaylistStrip";
@@ -6,6 +7,11 @@ import TransportBar from "./TransportBar";
 import ScoreScreen from "./ScoreScreen";
 import CountdownOverlay from "./CountdownOverlay";
 import EndScoreboard from "./EndScoreboard";
+import DevScreenNav, {
+  devScoreItem,
+  devScoreResult,
+  type DevScreen,
+} from "./DevScreenNav";
 import Button from "./ui/Button";
 
 interface Props {
@@ -22,6 +28,28 @@ export default function PlayView({
   const t = useT();
   const pb = usePlayback(items, settings);
 
+  // Developer rollout only: jump straight into the play-surface overlays without
+  // finishing a real queue. Cmd/Ctrl+Shift+S = score reveal, Cmd/Ctrl+Shift+B =
+  // end scoreboard. A small DevScreenNav panel exposes the same controls.
+  const [devScreen, setDevScreen] = useState<DevScreen>("none");
+  const [devScore, setDevScore] = useState(88);
+  useEffect(() => {
+    if (!IS_DEV) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!((e.metaKey || e.ctrlKey) && e.shiftKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === "s") {
+        e.preventDefault();
+        setDevScreen((s) => (s === "score" ? "none" : "score"));
+      } else if (k === "b") {
+        e.preventDefault();
+        setDevScreen((s) => (s === "scoreboard" ? "none" : "scoreboard"));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden bg-black">
       <PlaylistStrip current={pb.current} upcoming={pb.upcoming} />
@@ -31,7 +59,16 @@ export default function PlayView({
           <div ref={pb.stageRef} className="h-full w-full" />
         </div>
 
-        {pb.phase === "idle" && <EndScoreboard />}
+        {(pb.phase === "idle" || devScreen === "scoreboard") && (
+          <EndScoreboard />
+        )}
+        {IS_DEV && devScreen === "score" && (
+          <ScoreScreen
+            item={devScoreItem()}
+            result={devScoreResult(devScore)}
+            unavailable={false}
+          />
+        )}
         {pb.phase === "idle" && pb.canStart && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/50">
             <button
@@ -86,6 +123,15 @@ export default function PlayView({
       )}
 
       <div ref={pb.preloadRef} className="hidden" />
+
+      {IS_DEV && (
+        <DevScreenNav
+          screen={devScreen}
+          onScreen={setDevScreen}
+          score={devScore}
+          onScore={setDevScore}
+        />
+      )}
     </div>
   );
 }
