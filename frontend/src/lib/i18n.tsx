@@ -21,6 +21,7 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     "sessions.empty": "No sessions yet.",
     "sessions.active": "Active",
     "sessions.restart": "Restart",
+    "sessions.end": "End",
     "sessions.noScores": "No scores",
     "sessions.top": "Top: {singer} ({score})",
     "sessions.restartHint":
@@ -197,6 +198,7 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     "sessions.empty": "Nenhuma sessão ainda.",
     "sessions.active": "Ativa",
     "sessions.restart": "Reiniciar",
+    "sessions.end": "Encerrar",
     "sessions.noScores": "Sem pontuações",
     "sessions.top": "Top: {singer} ({score})",
     "sessions.restartHint":

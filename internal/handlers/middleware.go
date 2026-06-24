@@ -91,6 +91,27 @@ func (a *Auth) RequireHostToken() gin.HandlerFunc {
 	}
 }
 
+// RequireHostControl accepts the shared host key (the desktop can manage any
+// session) or the session's own host token, so old sessions can be closed from
+// the client without holding each one's token.
+func (a *Auth) RequireHostControl() gin.HandlerFunc {
+	hostToken := a.RequireHostToken()
+	return func(c *gin.Context) {
+		if auth.EqualConst(c.GetHeader(hostKeyHeader), a.cfg.HostKey) {
+			id, ok := pathID(c)
+			if !ok {
+				abort(c, http.StatusBadRequest, "invalid session id")
+				return
+			}
+			c.Set(ctxRole, roleHost)
+			c.Set(ctxSessionID, id)
+			c.Next()
+			return
+		}
+		hostToken(c)
+	}
+}
+
 // RequireSessionAccess accepts either the session's host token (host) or its
 // session token (guest) for read and guest-scoped operations.
 func (a *Auth) RequireSessionAccess() gin.HandlerFunc {

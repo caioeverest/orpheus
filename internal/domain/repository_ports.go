@@ -24,8 +24,3 @@ type QueueRepository interface {
 	// clearing score and sung_at so the session can be played again.
 	ResetForReplay(ctx context.Context, sessionID int64) error
 }
-
-type SettingsRepository interface {
-	Get(ctx context.Context) (Settings, error)
-	Save(ctx context.Context, s Settings) error
-}

@@ -192,23 +192,6 @@ func (r *fakeQueueRepo) ResetForReplay(_ context.Context, sessionID int64) error
 	return nil
 }
 
-type fakeSettingsRepo struct {
-	row   domain.Settings
-	saved bool
-}
-
-func (r *fakeSettingsRepo) Get(context.Context) (domain.Settings, error) {
-	if !r.saved {
-		return domain.DefaultSettings(), nil
-	}
-	return r.row, nil
-}
-
-func (r *fakeSettingsRepo) Save(_ context.Context, s domain.Settings) error {
-	r.row, r.saved = s, true
-	return nil
-}
-
 // --- tests ------------------------------------------------------------------
 
 func TestManageSessionStartCreatesThenResumes(t *testing.T) {
@@ -339,33 +322,5 @@ func TestGetLeaderboardAggregatesAndSorts(t *testing.T) {
 	}
 	if board[1].SingerName != "Ana" || board[1].Songs != 2 || board[1].TotalScore != 180 || board[1].AverageScore != 90 {
 		t.Errorf("unexpected Ana entry: %+v", board[1])
-	}
-}
-
-func TestManageSettingsGetSaveValidates(t *testing.T) {
-	ctx := context.Background()
-	repo := &fakeSettingsRepo{}
-	uc := NewManageSettings(repo)
-
-	got, err := uc.Get(ctx)
-	if err != nil {
-		t.Fatalf("Get: %v", err)
-	}
-	if got != domain.DefaultSettings() {
-		t.Errorf("first-run Get should be defaults, got %+v", got)
-	}
-
-	saved, err := uc.Save(ctx, domain.Settings{GapSeconds: 30, CountdownSeconds: 99, PreloadCount: -1, DisplayMode: "bogus"})
-	if err != nil {
-		t.Fatalf("Save: %v", err)
-	}
-	if saved.CountdownSeconds > saved.GapSeconds {
-		t.Errorf("countdown should be clamped <= gap: %+v", saved)
-	}
-	if saved.PreloadCount < 0 {
-		t.Errorf("preload should be clamped non-negative: %+v", saved)
-	}
-	if saved.DisplayMode != domain.DisplayModeAuto {
-		t.Errorf("invalid display mode should fall back to auto: %+v", saved)
 	}
 }

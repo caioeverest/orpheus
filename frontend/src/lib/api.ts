@@ -139,12 +139,42 @@ function mapSearchResult(raw: RawSearchResult): SearchResult {
 
 let creds: HostSession | null = null;
 
+// The host session is persisted so a desktop restart keeps the open session for
+// this device (the localStorage entry is the device's identity) instead of
+// spinning up a new one.
+const HOST_SESSION_STORE = "orpheus.hostSession";
+
+function storeHost(h: HostSession): void {
+  try {
+    localStorage.setItem(HOST_SESSION_STORE, JSON.stringify(h));
+  } catch {
+    /* storage unavailable — fall back to in-memory only */
+  }
+}
+
+function loadHost(): HostSession | null {
+  try {
+    const raw = localStorage.getItem(HOST_SESSION_STORE);
+    return raw ? new HostSession(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function activeCreds(): HostSession | null {
   return creds;
 }
 
 function setCreds(next: HostSession | null) {
   creds = next;
+  if (next) storeHost(next);
+  else {
+    try {
+      localStorage.removeItem(HOST_SESSION_STORE);
+    } catch {
+      /* ignore */
+    }
+  }
 }
 
 export function sseURL(sessionID: number, token: string): string {
@@ -210,18 +240,39 @@ export const App = {
 
   // cloud session lifecycle
   StartSession: async (): Promise<Session> => {
-    const existing = await WailsApp.HostSession();
+    // 1. Reuse the in-memory session shared across windows in this process.
+    const existing = await WailsApp.HostSession().catch(
+      () => new HostSession({ sessionId: 0 }),
+    );
     if (existing.sessionId > 0) {
       setCreds(existing);
       return getSession(existing.sessionId);
     }
+    // 2. Reuse a persisted session for this device if it is still open.
+    const stored = loadHost();
+    if (stored && stored.sessionId > 0) {
+      setCreds(stored);
+      try {
+        const sess = await getSession(stored.sessionId);
+        if (sess.Active) {
+          await WailsApp.SetHostSession(new HostSession(stored)).catch(
+            () => {},
+          );
+          return sess;
+        }
+      } catch {
+        /* stored session is gone — create a fresh one below */
+      }
+      setCreds(null);
+    }
+    // 3. No open session for this device: create a new one.
     const fresh = await request<HostSession>("/sessions", {
       method: "POST",
       hostKey: true,
       body: JSON.stringify({ locale: getStoredSettings().Locale }),
     });
     setCreds(fresh);
-    await WailsApp.SetHostSession(new HostSession(fresh));
+    await WailsApp.SetHostSession(new HostSession(fresh)).catch(() => {});
     return getSession(fresh.sessionId);
   },
   ActiveSession: async (): Promise<Session> => {
@@ -231,13 +282,18 @@ export const App = {
     return getSession(held.sessionId);
   },
   EndSession: async (id: number): Promise<Session> => {
+    // hostKey lets the desktop close any session, including old ones whose host
+    // token it no longer holds.
     const sess = mapSession(
       await request<RawSession>(`/sessions/${id}/end`, {
         method: "POST",
+        hostKey: true,
       }),
     );
-    setCreds(null);
-    await WailsApp.ClearHostSession();
+    if (creds?.sessionId === id) {
+      setCreds(null);
+      await WailsApp.ClearHostSession().catch(() => {});
+    }
     return sess;
   },
   ListSessions: async (): Promise<SessionSummary[]> => {

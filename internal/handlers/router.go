@@ -59,7 +59,7 @@ func (r *Router) Register(engine *gin.Engine) {
 	{
 		s.GET("", r.auth.RequireSessionAccess(), r.getSession)
 		s.GET("/events", r.auth.RequireSessionAccess(), r.streamEvents)
-		s.POST("/end", r.auth.RequireHostToken(), r.endSession)
+		s.POST("/end", r.auth.RequireHostControl(), r.endSession)
 
 		s.POST("/guests", r.auth.RequireSessionAccess(), r.joinGuest)
 		s.POST("/guests/:guest/push", r.auth.RequireSessionAccess(), r.subscribePush)

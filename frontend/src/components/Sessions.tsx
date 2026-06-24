@@ -20,17 +20,31 @@ export default function Sessions({ onClose, onRestarted }: Props) {
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
 
-  useEffect(() => {
+  const load = () => {
     App.ListSessions()
       .then(setSessions)
       .catch(() => setSessions([]));
-  }, []);
+  };
+
+  useEffect(load, []);
 
   const restart = async (id: number) => {
     setBusy(id);
     try {
       await App.RestartSession();
       onRestarted();
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const end = async (id: number) => {
+    setBusy(id);
+    try {
+      await App.EndSession(id);
+      load();
     } catch (e) {
       console.error(e);
     } finally {
@@ -92,6 +106,11 @@ export default function Sessions({ onClose, onRestarted }: Props) {
                   >
                     {t("sessions.restart")}
                   </Button>
+                  {s.Active && (
+                    <Button onClick={() => end(s.ID)} disabled={busy !== null}>
+                      {t("sessions.end")}
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>

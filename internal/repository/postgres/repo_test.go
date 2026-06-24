@@ -278,32 +278,6 @@ func TestPushSubscriptionUpsertListAndPrune(t *testing.T) {
 	}
 }
 
-func TestSettingsSeedDefaultsAndSave(t *testing.T) {
-	ctx := context.Background()
-	repo := NewSettingsRepo(newTestPool(t))
-
-	s, err := repo.Get(ctx)
-	if err != nil {
-		t.Fatalf("get: %v", err)
-	}
-	if s != domain.DefaultSettings() {
-		t.Fatalf("seeded settings = %+v, want defaults", s)
-	}
-
-	s.GapSeconds = 30
-	s.DisplayMode = domain.DisplayModeDual
-	if err := repo.Save(ctx, s); err != nil {
-		t.Fatalf("save: %v", err)
-	}
-	got, err := repo.Get(ctx)
-	if err != nil {
-		t.Fatalf("get 2: %v", err)
-	}
-	if got.GapSeconds != 30 || got.DisplayMode != domain.DisplayModeDual {
-		t.Fatalf("persisted = %+v", got)
-	}
-}
-
 func TestListSummariesCursorPagination(t *testing.T) {
 	ctx := context.Background()
 	pool := newTestPool(t)
