@@ -9,7 +9,9 @@ import (
 )
 
 func (r *Router) createSession(c *gin.Context) {
-	creds, err := r.sessions.Create(c.Request.Context())
+	var req createSessionRequest
+	_ = c.ShouldBindJSON(&req)
+	creds, err := r.sessions.Create(c.Request.Context(), req.Locale)
 	if err != nil {
 		r.fail(c, err)
 		return

@@ -32,7 +32,7 @@ func NewCloudSession(
 	return &CloudSession{repo: repo, sessions: sessions, summaries: summaries, notifier: notifier}
 }
 
-func (c *CloudSession) Create(ctx context.Context) (SessionCredentials, error) {
+func (c *CloudSession) Create(ctx context.Context, locale string) (SessionCredentials, error) {
 	hostToken, err := auth.NewToken()
 	if err != nil {
 		return SessionCredentials{}, err
@@ -42,7 +42,7 @@ func (c *CloudSession) Create(ctx context.Context) (SessionCredentials, error) {
 		return SessionCredentials{}, err
 	}
 
-	sess, err := c.repo.CreateWithTokens(ctx, auth.Hash(hostToken), sessionToken)
+	sess, err := c.repo.CreateWithTokens(ctx, auth.Hash(hostToken), sessionToken, normalizeLocale(locale))
 	if err != nil {
 		return SessionCredentials{}, fmt.Errorf("creating session: %w", err)
 	}
@@ -53,6 +53,13 @@ func (c *CloudSession) Create(ctx context.Context) (SessionCredentials, error) {
 
 func (c *CloudSession) Get(ctx context.Context, id int64) (domain.Session, error) {
 	return c.sessions.Get(ctx, id)
+}
+
+func normalizeLocale(locale string) string {
+	if locale == "pt-BR" {
+		return locale
+	}
+	return "en"
 }
 
 func (c *CloudSession) End(ctx context.Context, id int64) (domain.Session, error) {

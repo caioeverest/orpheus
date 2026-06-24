@@ -12,7 +12,7 @@ import (
 	"github.com/caioeverest/orpheus/internal/domain"
 )
 
-const sessionColumns = `id, started_at, ended_at`
+const sessionColumns = `id, started_at, ended_at, locale`
 
 type SessionRepo struct {
 	pool *pgxpool.Pool
@@ -35,12 +35,12 @@ func (r *SessionRepo) Create(ctx context.Context) (domain.Session, error) {
 }
 
 func (r *SessionRepo) CreateWithTokens(
-	ctx context.Context, hostTokenHash, sessionToken string,
+	ctx context.Context, hostTokenHash, sessionToken, locale string,
 ) (domain.Session, error) {
 	row := r.pool.QueryRow(ctx,
-		`INSERT INTO sessions (host_token_hash, session_token)
-		 VALUES ($1, $2) RETURNING `+sessionColumns,
-		hostTokenHash, sessionToken)
+		`INSERT INTO sessions (host_token_hash, session_token, locale)
+		 VALUES ($1, $2, $3) RETURNING `+sessionColumns,
+		hostTokenHash, sessionToken, locale)
 	return scanSession(row)
 }
 
@@ -177,7 +177,7 @@ func scanSession(row pgx.Row) (domain.Session, error) {
 		sess  domain.Session
 		ended pgtype.Timestamptz
 	)
-	if err := row.Scan(&sess.ID, &sess.StartedAt, &ended); err != nil {
+	if err := row.Scan(&sess.ID, &sess.StartedAt, &ended, &sess.Locale); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Session{}, domain.ErrSessionNotFound
 		}

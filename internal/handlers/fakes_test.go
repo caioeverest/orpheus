@@ -26,10 +26,10 @@ func newFakeSessionStore() *fakeSessionStore {
 }
 
 func (s *fakeSessionStore) CreateWithTokens(
-	_ context.Context, hostTokenHash, sessionToken string,
+	_ context.Context, hostTokenHash, sessionToken, locale string,
 ) (domain.Session, error) {
 	s.seq++
-	sess := domain.Session{ID: s.seq, StartedAt: time.Now()}
+	sess := domain.Session{ID: s.seq, StartedAt: time.Now(), Locale: locale}
 	s.sessions[sess.ID] = sess
 	s.hostHash[sess.ID] = hostTokenHash
 	s.byToken[sessionToken] = sess.ID

@@ -15,17 +15,18 @@ import (
 )
 
 type fakeRepo struct {
-	token string
-	id    int64
+	token  string
+	id     int64
+	locale string
 }
 
-func (f fakeRepo) CreateWithTokens(context.Context, string, string) (domain.Session, error) {
+func (f fakeRepo) CreateWithTokens(context.Context, string, string, string) (domain.Session, error) {
 	return domain.Session{}, nil
 }
 
 func (f fakeRepo) GetBySessionToken(_ context.Context, tok string) (domain.Session, error) {
 	if tok == f.token {
-		return domain.Session{ID: f.id}, nil
+		return domain.Session{ID: f.id, Locale: f.locale}, nil
 	}
 	return domain.Session{}, domain.ErrSessionNotFound
 }

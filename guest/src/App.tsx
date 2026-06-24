@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GuestClient } from "./lib/api";
+import { makeT, normalizeLocale, type Locale } from "./lib/i18n";
 import {
   deviceUUID,
   loadGuest,
@@ -34,19 +35,22 @@ export default function App() {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [tab, setTab] = useState<Tab>("search");
   const [upNext, setUpNext] = useState(false);
+  const [locale, setLocale] = useState<Locale>("en");
+  const t = useMemo(() => makeT(locale), [locale]);
   const guestRef = useRef<{ id: number; name: string } | null>(null);
   guestRef.current = guest;
 
   useEffect(() => {
     if (!token) {
-      setPhase({ kind: "error", message: "Missing session — rescan the QR." });
+      setPhase({ kind: "error", message: t("app.errMissing") });
       return;
     }
     let cancelled = false;
     (async () => {
       try {
-        const sessionID = await GuestClient.resolve(token);
+        const { sessionID, locale: loc } = await GuestClient.resolve(token);
         if (cancelled) return;
+        setLocale(normalizeLocale(loc));
         setClient(new GuestClient(token, sessionID));
         const stored = loadGuest(token);
         if (stored) {
@@ -59,7 +63,7 @@ export default function App() {
         if (!cancelled)
           setPhase({
             kind: "error",
-            message: "This party has ended or the link is invalid.",
+            message: t("app.errEnded"),
           });
       }
     })();
@@ -102,7 +106,7 @@ export default function App() {
   if (phase.kind === "loading") {
     return (
       <div className="grid min-h-full place-items-center text-white/50">
-        Loading…
+        {t("app.loading")}
       </div>
     );
   }
@@ -119,7 +123,7 @@ export default function App() {
   }
 
   if (phase.kind === "join" || !client || !guest) {
-    return <NameCapture onJoin={join} />;
+    return <NameCapture onJoin={join} t={t} />;
   }
 
   const playing = nowPlaying(items);
@@ -129,10 +133,10 @@ export default function App() {
   return (
     <div className="flex min-h-full flex-col">
       <header className="sticky top-0 z-10">
-        <NowPlayingBar nowPlaying={playing} myPosition={myPosition} />
+        <NowPlayingBar nowPlaying={playing} myPosition={myPosition} t={t} />
       </header>
 
-      {upNext && <UpNextBanner onDismiss={() => setUpNext(false)} />}
+      {upNext && <UpNextBanner onDismiss={() => setUpNext(false)} t={t} />}
 
       <main className="flex-1 overflow-y-auto">
         {tab === "search" ? (
@@ -141,6 +145,7 @@ export default function App() {
             deviceUuid={device}
             singerName={guest.name}
             onAdded={refreshQueue}
+            t={t}
           />
         ) : (
           <>
@@ -149,6 +154,7 @@ export default function App() {
                 client={client}
                 guestID={guest.id}
                 deviceUuid={device}
+                t={t}
               />
             </div>
             <MySongs
@@ -157,6 +163,7 @@ export default function App() {
               items={items}
               mine={mine}
               onChanged={refreshQueue}
+              t={t}
             />
           </>
         )}
@@ -168,13 +175,17 @@ export default function App() {
             active={tab === "search"}
             onClick={() => setTab("search")}
             icon="🔍"
-            label="Search"
+            label={t("tab.search")}
           />
           <TabButton
             active={tab === "mine"}
             onClick={() => setTab("mine")}
             icon="🎵"
-            label={mine.length > 0 ? `My songs (${mine.length})` : "My songs"}
+            label={
+              mine.length > 0
+                ? t("tab.mineCount", { n: mine.length })
+                : t("tab.mine")
+            }
           />
         </div>
       </nav>

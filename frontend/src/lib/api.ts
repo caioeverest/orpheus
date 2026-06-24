@@ -218,6 +218,7 @@ export const App = {
     const fresh = await request<HostSession>("/sessions", {
       method: "POST",
       hostKey: true,
+      body: JSON.stringify({ locale: getStoredSettings().Locale }),
     });
     setCreds(fresh);
     await WailsApp.SetHostSession(new HostSession(fresh));

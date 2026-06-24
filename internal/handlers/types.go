@@ -7,6 +7,10 @@ import (
 	"github.com/caioeverest/orpheus/internal/usecase"
 )
 
+type createSessionRequest struct {
+	Locale string `json:"locale"`
+}
+
 type createSessionResponse struct {
 	SessionID    int64  `json:"sessionId"`
 	SessionToken string `json:"sessionToken"`

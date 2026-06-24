@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { GuestClient } from "../lib/api";
 import type { QueueItem } from "../lib/models";
+import type { T } from "../lib/i18n";
 import { positionInLine } from "../lib/position";
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
   items: QueueItem[];
   mine: QueueItem[];
   onChanged: () => void;
+  t: T;
 }
 
 export default function MySongs({
@@ -17,6 +19,7 @@ export default function MySongs({
   items,
   mine,
   onChanged,
+  t,
 }: Props) {
   const [removingID, setRemovingID] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +31,7 @@ export default function MySongs({
       await client.removeSong(deviceUuid, itemID);
       onChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not remove");
+      setError(err instanceof Error ? err.message : t("mysongs.removeError"));
     } finally {
       setRemovingID(null);
     }
@@ -38,7 +41,7 @@ export default function MySongs({
     return (
       <div className="px-4 pt-4 pb-28">
         <p className="mt-16 text-center text-sm text-white/40">
-          You haven't queued any songs yet. Head to Search to add one.
+          {t("mysongs.empty")}
         </p>
       </div>
     );
@@ -65,7 +68,7 @@ export default function MySongs({
                 onClick={() => remove(it.ID)}
                 disabled={removingID === it.ID}
                 className="h-11 w-11 shrink-0 rounded-full bg-white/5 text-lg text-rose-300 transition active:scale-95 disabled:opacity-40"
-                aria-label={`Remove ${it.Title}`}
+                aria-label={t("aria.remove", { title: it.Title })}
               >
                 {removingID === it.ID ? "…" : "✕"}
               </button>

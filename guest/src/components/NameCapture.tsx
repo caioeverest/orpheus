@@ -1,10 +1,12 @@
 import { useState } from "react";
+import type { T } from "../lib/i18n";
 
 interface Props {
   onJoin: (name: string) => Promise<void>;
+  t: T;
 }
 
-export default function NameCapture({ onJoin }: Props) {
+export default function NameCapture({ onJoin, t }: Props) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -18,7 +20,7 @@ export default function NameCapture({ onJoin }: Props) {
     try {
       await onJoin(trimmed);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not join");
+      setError(err instanceof Error ? err.message : t("name.errorJoin"));
       setBusy(false);
     }
   };
@@ -30,7 +32,7 @@ export default function NameCapture({ onJoin }: Props) {
           🎤 Orpheus
         </h1>
         <p className="mt-3 text-center text-base text-white/60">
-          Join the party and queue your songs.
+          {t("name.subtitle")}
         </p>
 
         <form onSubmit={submit} className="mt-10 space-y-4">
@@ -38,14 +40,14 @@ export default function NameCapture({ onJoin }: Props) {
             htmlFor="name"
             className="block text-sm font-medium text-white/70"
           >
-            What should we call you?
+            {t("name.prompt")}
           </label>
           <input
             id="name"
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Your name"
+            placeholder={t("name.placeholder")}
             maxLength={40}
             className="h-14 w-full rounded-2xl border border-white/10 bg-white/5 px-4 text-lg transition outline-none focus:border-fuchsia-400/60 focus:bg-white/10"
           />
@@ -55,7 +57,7 @@ export default function NameCapture({ onJoin }: Props) {
             disabled={busy || !name.trim()}
             className="h-14 w-full rounded-2xl bg-fuchsia-500 text-lg font-semibold text-white transition active:scale-[0.98] disabled:opacity-40"
           >
-            {busy ? "Joining…" : "Let's sing"}
+            {busy ? t("name.joining") : t("name.submit")}
           </button>
         </form>
       </div>

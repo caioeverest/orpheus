@@ -1,11 +1,13 @@
 import { useState } from "react";
 import type { GuestClient, SearchResult } from "../lib/api";
+import type { T } from "../lib/i18n";
 
 interface Props {
   client: GuestClient;
   deviceUuid: string;
   singerName: string;
   onAdded: () => void;
+  t: T;
 }
 
 function durationLabel(secs: number): string {
@@ -19,6 +21,7 @@ export default function SearchView({
   deviceUuid,
   singerName,
   onAdded,
+  t,
 }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -36,7 +39,7 @@ export default function SearchView({
     try {
       setResults(await client.search(q));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Search failed");
+      setError(err instanceof Error ? err.message : t("search.failed"));
     } finally {
       setSearching(false);
     }
@@ -56,7 +59,7 @@ export default function SearchView({
       setAddedIDs((prev) => new Set(prev).add(r.videoId));
       onAdded();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add song");
+      setError(err instanceof Error ? err.message : t("search.addError"));
     } finally {
       setAddingID(null);
     }
@@ -68,7 +71,7 @@ export default function SearchView({
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search for a song"
+          placeholder={t("search.placeholder")}
           className="h-12 flex-1 rounded-2xl border border-white/10 bg-white/5 px-4 text-base outline-none focus:border-fuchsia-400/60 focus:bg-white/10"
         />
         <button
@@ -76,7 +79,7 @@ export default function SearchView({
           disabled={searching || !query.trim()}
           className="h-12 shrink-0 rounded-2xl bg-fuchsia-500 px-5 font-semibold transition active:scale-[0.98] disabled:opacity-40"
         >
-          {searching ? "…" : "Go"}
+          {searching ? "…" : t("search.go")}
         </button>
       </form>
 
@@ -109,7 +112,7 @@ export default function SearchView({
                   ? "bg-emerald-500/25 text-emerald-300"
                   : "bg-fuchsia-500/20 text-fuchsia-200"
               }`}
-              aria-label={`Add ${r.title}`}
+              aria-label={t("aria.add", { title: r.title })}
             >
               {addingID === r.videoId
                 ? "…"
@@ -123,7 +126,7 @@ export default function SearchView({
 
       {!searching && results.length === 0 && (
         <p className="mt-16 text-center text-sm text-white/40">
-          Search YouTube for any song to add it to the queue.
+          {t("search.empty")}
         </p>
       )}
     </div>

@@ -63,7 +63,7 @@ type SessionSummaryRepository interface {
 type CloudSessionRepository interface {
 	// CreateWithTokens persists a new session with a hashed host token and an
 	// opaque (lookup-key) session token.
-	CreateWithTokens(ctx context.Context, hostTokenHash, sessionToken string) (Session, error)
+	CreateWithTokens(ctx context.Context, hostTokenHash, sessionToken, locale string) (Session, error)
 	// GetBySessionToken resolves a session from its opaque session token.
 	GetBySessionToken(ctx context.Context, sessionToken string) (Session, error)
 	// HostTokenHash returns the stored host token hash for a session.

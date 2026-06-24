@@ -1,13 +1,15 @@
 import { useEffect } from "react";
+import type { T } from "../lib/i18n";
 
 interface Props {
   onDismiss: () => void;
+  t: T;
 }
 
 // UpNextBanner is the in-page cue shown when the guest becomes next while the
 // tab is open — the foreground counterpart to the Web Push notification. It
 // auto-dismisses so it never lingers past the singer's turn.
-export default function UpNextBanner({ onDismiss }: Props) {
+export default function UpNextBanner({ onDismiss, t }: Props) {
   useEffect(() => {
     const timer = window.setTimeout(onDismiss, 12000);
     return () => window.clearTimeout(timer);
@@ -18,14 +20,12 @@ export default function UpNextBanner({ onDismiss }: Props) {
       <div className="flex items-center gap-3">
         <span className="text-2xl">🎤</span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-white">You're up next!</p>
-          <p className="truncate text-xs text-white/80">
-            Get to the stage — your song is about to start.
-          </p>
+          <p className="text-sm font-bold text-white">{t("upnext.title")}</p>
+          <p className="truncate text-xs text-white/80">{t("upnext.hint")}</p>
         </div>
         <button
           onClick={onDismiss}
-          aria-label="Dismiss"
+          aria-label={t("common.dismiss")}
           className="h-9 w-9 shrink-0 rounded-full bg-white/20 text-white transition active:scale-95"
         >
           ✕

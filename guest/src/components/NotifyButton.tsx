@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { GuestClient } from "../lib/api";
+import type { T } from "../lib/i18n";
 import {
   enablePush,
   pushAvailability,
@@ -11,6 +12,7 @@ interface Props {
   client: GuestClient;
   guestID: number;
   deviceUuid: string;
+  t: T;
 }
 
 type State =
@@ -41,7 +43,12 @@ const outcomeState: Record<PushOutcome, State> = {
 
 // NotifyButton lets a guest opt into the Web Push "you're up next" cue. On iOS
 // (no push outside a home-screen install) it shows the install hint instead.
-export default function NotifyButton({ client, guestID, deviceUuid }: Props) {
+export default function NotifyButton({
+  client,
+  guestID,
+  deviceUuid,
+  t,
+}: Props) {
   const [state, setState] = useState<State>(initialState);
 
   useEffect(() => {
@@ -57,31 +64,20 @@ export default function NotifyButton({ client, guestID, deviceUuid }: Props) {
   if (state.kind === "ios") {
     return (
       <Note>
-        📲 To get buzzed when you're up, tap{" "}
-        <span className="font-semibold">Share → Add to Home Screen</span>, then
-        open Orpheus from your home screen. Until then we'll flash a banner
-        in-app.
+        {t("notify.iosPrefix")}
+        <span className="font-semibold">{t("notify.iosAction")}</span>
+        {t("notify.iosSuffix")}
       </Note>
     );
   }
   if (state.kind === "unsupported") {
-    return (
-      <Note>
-        This browser can't send lock-screen alerts — keep this tab open and
-        we'll flash a banner when you're next.
-      </Note>
-    );
+    return <Note>{t("notify.unsupported")}</Note>;
   }
   if (state.kind === "subscribed") {
-    return <Note tone="ok">🔔 You'll get a buzz right before your turn.</Note>;
+    return <Note tone="ok">{t("notify.subscribed")}</Note>;
   }
   if (state.kind === "denied") {
-    return (
-      <Note>
-        Notifications are blocked. Enable them in your browser settings to get
-        buzzed before your turn.
-      </Note>
-    );
+    return <Note>{t("notify.denied")}</Note>;
   }
 
   return (
@@ -91,12 +87,10 @@ export default function NotifyButton({ client, guestID, deviceUuid }: Props) {
         disabled={state.kind === "working"}
         className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-fuchsia-500/90 text-base font-semibold text-white transition active:scale-[0.98] disabled:opacity-50"
       >
-        {state.kind === "working" ? "Enabling…" : "🔔 Notify me when I'm up"}
+        {state.kind === "working" ? t("notify.enabling") : t("notify.cta")}
       </button>
       {state.kind === "error" && (
-        <p className="mt-2 text-xs text-rose-400">
-          Couldn't enable notifications. Try again.
-        </p>
+        <p className="mt-2 text-xs text-rose-400">{t("notify.error")}</p>
       )}
     </div>
   );
