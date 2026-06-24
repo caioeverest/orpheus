@@ -210,10 +210,17 @@ export function usePlayback(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The first playback must be user-initiated: webviews block audible autoplay
-  // without a gesture, so we do NOT auto-play on mount — the Start button
-  // (PlayView overlay / TransportBar) kicks it off. Once the user starts once,
-  // the gap->advance transitions are allowed to play the rest automatically.
+  // Auto-start the next song whenever the player is idle and the queue has one.
+  // The embed page starts muted and unmutes once playback begins (see
+  // internal/embed/page.go), so muted autoplay is allowed; the Start button is
+  // the manual fallback if the webview blocks even muted autoplay.
+  useEffect(() => {
+    if (phase !== "idle" || currentId !== null) return;
+    const playing = items.find((it) => it.Status === QueueStatus.StatusPlaying);
+    const first = playing ?? upcoming[0] ?? null;
+    if (first) startItem(first, !playing);
+  }, [phase, currentId, items, upcoming, startItem]);
+
   const canStart =
     phase === "idle"
       ? items.some(

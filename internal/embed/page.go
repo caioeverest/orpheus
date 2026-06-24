@@ -12,7 +12,7 @@ const embedHTML = `<!doctype html>
 var params = new URLSearchParams(location.search);
 var token = params.get("id") || "";
 var mute = params.get("mute") === "1";
-var player = null, ready = false, queue = [];
+var player = null, ready = false, queue = [], wantSound = false;
 
 function send(name, data) {
   parent.postMessage({ orpheus: true, token: token, name: name, data: data }, "*");
@@ -21,9 +21,19 @@ function send(name, data) {
 function apply(m) {
   if (!ready || !player) { queue.push(m); return; }
   switch (m.action) {
-    case "load": player.loadVideoById(m.videoId); break;
+    // Webviews block audible autoplay even when the parent frame had a user
+    // gesture, because the gesture does not cross the iframe boundary. Both
+    // loadVideoById and playVideo start playback, so mute first (muted autoplay
+    // is always allowed) and unmute once playback actually begins.
+    case "load":
+      if (!mute) { wantSound = true; player.mute(); }
+      player.loadVideoById(m.videoId);
+      break;
     case "cue": player.cueVideoById(m.videoId); break;
-    case "play": player.playVideo(); break;
+    case "play":
+      if (!mute) { wantSound = true; player.mute(); }
+      player.playVideo();
+      break;
     case "pause": player.pauseVideo(); break;
     case "stop": player.seekTo(0, true); player.pauseVideo(); break;
     case "seek": player.seekTo(m.seconds || 0, true); break;
@@ -57,6 +67,7 @@ window.onYouTubeIframeAPIReady = function () {
       },
       onStateChange: function (ev) {
         send("state", ev.data);
+        if (ev.data === 1 && wantSound) { wantSound = false; player.unMute(); }
         if (ev.data === 0) send("ended");
       },
       onError: function (ev) { send("error", ev.data); }
