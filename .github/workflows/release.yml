@@ -1,28 +1,36 @@
 name: release
 
-# Cloud deploy. Triggered when a GitHub release is published (the Desktop
-# Release workflow creates that release from the version tag). Builds the
-# production server Docker image, pushes it to the Heroku app's container
-# registry, releases it, and pins the web dyno to the configured tier.
+# Cloud deploy. Builds the production server Docker image, pushes it to the
+# Heroku app's container registry, releases it, and pins the web dyno tier.
 #
-# Single-app prod-only deploy — the PR CI gates (.github/workflows/ci.yml) are
-# the safety net; publishing the release implies main is fit to ship.
+# Invoked two ways:
+#   - automatically as a reusable workflow from desktop-release.yml, right after
+#     a tag's GitHub Release is published (workflow_call);
+#   - manually from the Actions tab to redeploy main (workflow_dispatch).
+#
+# It is NOT triggered by `release: published`: a release created by a workflow's
+# GITHUB_TOKEN does not emit an event that starts other workflows (GitHub anti-
+# recursion), so desktop-release.yml calls this workflow directly instead.
 #
 # Required repository secrets:
 #   HEROKU_API_KEY        - Heroku auth token with deploy access.
 #   HEROKU_EMAIL          - email tied to the API key (for registry login).
 #
 # Required repository variables:
-#   HEROKU_APP_PROD       - Heroku app slug (e.g. "orpheus").
+#   HEROKU_APP_PROD       - Heroku app slug (e.g. "caioeverest-orpheus").
 #   HEROKU_DYNO_TIER      - dyno tier to pin web=1 to (e.g. "eco").
 
 on:
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      version:
+        description: Image version label (defaults to the triggering ref).
+        type: string
+        required: false
   workflow_dispatch:
 
 concurrency:
-  group: release-${{ github.event.release.tag_name || github.ref_name }}
+  group: release-${{ inputs.version || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -48,7 +56,7 @@ jobs:
 
       - name: build image
         env:
-          VERSION: ${{ github.event.release.tag_name || github.ref_name }}
+          VERSION: ${{ inputs.version || github.ref_name }}
         run: |
           docker build \
             --build-arg VERSION="${VERSION}" \

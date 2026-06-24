@@ -1,14 +1,20 @@
 name: Desktop Release
 
 # Builds and publishes the cross-platform Wails desktop thin-client binaries
-# (macOS / Linux / Windows) on a version tag, then creates the GitHub Release.
-# Publishing that release is what triggers the cloud deploy chain
-# (release.yml + migrate.yml, both gated on `release: published`).
+# (macOS / Linux / Windows) on a version tag, creates the GitHub Release, then
+# deploys the cloud backend. It calls the release.yml and migrate.yml reusable
+# workflows directly (rather than relying on a `release: published` trigger,
+# which never fires for a release created by a workflow's GITHUB_TOKEN), so a
+# single `git push origin vX.Y.Z` ships everything hands-off.
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+
+concurrency:
+  group: desktop-release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -104,3 +110,26 @@ jobs:
           files: dist/*
           generate_release_notes: true
           fail_on_unmatched_files: true
+
+  # Deploy the cloud backend once the release is published. Called directly
+  # (not via `release: published`) because that event never fires for a
+  # GITHUB_TOKEN-created release.
+  deploy:
+    name: Deploy backend
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/')
+    uses: ./.github/workflows/release.yml
+    with:
+      version: ${{ github.ref_name }}
+    secrets: inherit
+
+  # Run migrations after the new image is released, so `heroku run` executes
+  # the freshly deployed migrator. Skips itself when migrations/ is unchanged.
+  migrate:
+    name: Migrate database
+    needs: deploy
+    if: startsWith(github.ref, 'refs/tags/')
+    uses: ./.github/workflows/migrate.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit

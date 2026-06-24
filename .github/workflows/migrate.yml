@@ -1,27 +1,33 @@
 name: migrate
 
-# Triggered when a release is published. Runs `migrator up` against the
-# production app's database, but ONLY when the released tag actually changed
-# the migrations/ folder versus the previous tag. The conditional diff keeps
-# code-only releases from bouncing the migrator.
+# Runs `migrator up` against the production database, but ONLY when the tag
+# changed the migrations/ folder versus the previous tag (a code-only release
+# never bounces the migrator).
 #
-# Migrations run alongside the release workflow; with forward-compatible
-# schema changes (the usual case) the old container keeps serving the migrated
-# schema until release.yml promotes the new image.
+# Invoked two ways:
+#   - automatically as a reusable workflow from desktop-release.yml, after the
+#     deploy job — so the freshly released image (which carries the new
+#     migrations) is what `heroku run` executes (workflow_call);
+#   - manually from the Actions tab (workflow_dispatch).
 #
 # Required repository secrets:
-#   HEROKU_API_KEY        - same token the release workflow uses.
+#   HEROKU_API_KEY        - same token the deploy workflow uses.
 #
 # Required repository variables:
 #   HEROKU_APP_PROD       - the Heroku app slug to run the migrator against.
 
 on:
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag to diff migrations against (defaults to the ref).
+        type: string
+        required: false
+  workflow_dispatch:
 
-# Serialize across releases of the same tag — never run migrator twice.
+# Serialize across runs of the same tag — never run migrator twice.
 concurrency:
-  group: migrate-${{ github.event.release.tag_name }}
+  group: migrate-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -37,17 +43,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # Full history so we can resolve the previous release tag and diff.
+          # Full history so we can resolve the previous tag and diff against it.
           fetch-depth: 0
 
       - name: diff migrations/ since previous tag
         id: diff
         env:
-          THIS_TAG: ${{ github.event.release.tag_name }}
+          THIS_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          # The release's target commit lives at the tag itself. Find the
-          # immediate prior tag reachable from this commit.
+          # Find the immediate prior tag reachable from this tag's commit.
           prev=$(git describe --tags --abbrev=0 "${THIS_TAG}^" \
             2>/dev/null || true)
           if [ -z "$prev" ]; then
@@ -89,9 +94,10 @@ jobs:
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
         run: |
-          # --exit-code surfaces the migrator's exit code so a partial/failed
-          # migration fails the run. The container ENTRYPOINT is the server
-          # binary (/app/orpheus-server), so `heroku run` tokens are passed
-          # straight through as args. Pass ONLY the subcommand ("migrator up")
-          # — NOT "./orpheus-server migrator up", which cobra would reject.
-          heroku run --exit-code --app ${{ vars.HEROKU_APP_PROD }} migrator up
+          # The `--` separator is REQUIRED: `heroku run ... migrator up` without
+          # it fails with "command parsing error". The container ENTRYPOINT is
+          # the server binary (/app/orpheus-server), so the tokens after `--`
+          # are passed straight through as its args. --exit-code surfaces a
+          # failed/partial migration as a failed run.
+          heroku run --exit-code --app ${{ vars.HEROKU_APP_PROD }} \
+            -- migrator up
