@@ -4,6 +4,9 @@ import {
   Settings,
   API_BASE_URL,
   activeCreds,
+  IS_DEV,
+  devBackend,
+  setDevBackend,
   type BackendHealth,
 } from "../lib/api";
 import { useT, type TFunc } from "../lib/i18n";
@@ -289,6 +292,25 @@ function StatusView({ t }: { t: TFunc }) {
       <StatusRow label={t("status.backend")}>
         <span className="truncate font-mono text-xs">{API_BASE_URL}</span>
       </StatusRow>
+      {IS_DEV && (
+        <StatusRow label={t("status.backendPicker")}>
+          <span className="flex gap-1">
+            {(["prod", "local"] as const).map((opt) => (
+              <button
+                key={opt}
+                onClick={() => devBackend() !== opt && setDevBackend(opt)}
+                className={`rounded-lg px-2.5 py-1 text-xs transition ${
+                  devBackend() === opt
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "text-neutral-400 hover:bg-white/5"
+                }`}
+              >
+                {t(opt === "prod" ? "status.prod" : "status.local")}
+              </button>
+            ))}
+          </span>
+        </StatusRow>
+      )}
       <StatusRow label={t("status.database")}>
         {health ? health.db : "—"}
       </StatusRow>

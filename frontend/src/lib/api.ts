@@ -16,19 +16,48 @@ import {
 export { mapQueueItem, QueueStatus };
 export type { QueueItem, RawQueueItem };
 
-// Baked into the binary at build time so a distributed desktop app reaches the
-// backend with zero configuration — a non-technical user never sets anything.
-// The hardcoded values are authoritative; only if one is left blank does the
-// build fall back to the matching VITE_* env var (handy for dev or a custom
-// deployment). To repoint the app, edit the constant and rebuild.
+// The production cloud address is baked into the binary so a distributed desktop
+// app reaches the backend with zero configuration — a non-technical user never
+// sets anything. Release builds ALWAYS use the baked address (env var only as a
+// fallback if it is left blank). In a dev build you can pick between this baked
+// production backend and a local server from Settings → Status; the choice
+// persists in localStorage. To permanently repoint a release, edit the constant.
 const BAKED_API_URL = "https://orpheus.everest.codes";
+const LOCAL_API_URL = "http://localhost:8080";
 const BAKED_HOST_KEY = "dev-host-key";
+const DEV_BACKEND_KEY = "orpheus.devBackend";
 
-export const API_BASE_URL: string = (
-  BAKED_API_URL ||
-  import.meta.env.VITE_ORPHEUS_API_URL ||
-  ""
-).replace(/\/$/, "");
+export const IS_DEV: boolean = import.meta.env.DEV;
+
+export type DevBackend = "prod" | "local";
+
+// Dev-only backend selection (defaults to local for the usual dev loop).
+export function devBackend(): DevBackend {
+  if (!IS_DEV) return "prod";
+  try {
+    return localStorage.getItem(DEV_BACKEND_KEY) === "prod" ? "prod" : "local";
+  } catch {
+    return "local";
+  }
+}
+
+export function setDevBackend(choice: DevBackend): void {
+  try {
+    localStorage.setItem(DEV_BACKEND_KEY, choice);
+  } catch {
+    /* storage unavailable */
+  }
+  window.location.reload();
+}
+
+function resolveBaseURL(): string {
+  if (IS_DEV) {
+    return devBackend() === "prod" ? BAKED_API_URL : LOCAL_API_URL;
+  }
+  return BAKED_API_URL || import.meta.env.VITE_ORPHEUS_API_URL || "";
+}
+
+export const API_BASE_URL: string = resolveBaseURL().replace(/\/$/, "");
 
 const HOST_KEY: string =
   BAKED_HOST_KEY || import.meta.env.VITE_ORPHEUS_HOST_KEY || "";
