@@ -56,7 +56,9 @@ services:
       <<: *server-env
       PORT: "8080"
       ORPHEUS_HOST_KEY: dev-host-key
-      ORPHEUS_PUBLIC_URL: http://localhost:8080
+      # Override via a gitignored .env (ORPHEUS_PUBLIC_URL=http://<lan-ip>:8080)
+      # so the QR resolves on phones across the LAN; defaults to localhost.
+      ORPHEUS_PUBLIC_URL: ${ORPHEUS_PUBLIC_URL:-http://localhost:8080}
       # Web Push is left unconfigured locally (no HTTPS); the sender no-ops.
       # Generate a dev pair with `mise run vapid` and export the two vars here
       # if you want to exercise push end-to-end.
