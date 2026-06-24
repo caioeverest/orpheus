@@ -69,5 +69,9 @@ func (h *Handler) resolve(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal error"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"sessionId": sess.ID, "locale": sess.Locale})
+	c.JSON(http.StatusOK, gin.H{
+		"sessionId": sess.ID,
+		"locale":    sess.Locale,
+		"active":    sess.Active(),
+	})
 }

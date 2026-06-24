@@ -30,11 +30,14 @@ export function useGuestEvents(
   eventsURL: string | null,
   onItems: (items: QueueItem[]) => void,
   onUpNext?: (payload: UpNextPayload) => void,
+  onEnded?: () => void,
 ): void {
   const onItemsRef = useRef(onItems);
   onItemsRef.current = onItems;
   const onUpNextRef = useRef(onUpNext);
   onUpNextRef.current = onUpNext;
+  const onEndedRef = useRef(onEnded);
+  onEndedRef.current = onEnded;
 
   useEffect(() => {
     if (!eventsURL) return;
@@ -71,6 +74,7 @@ export function useGuestEvents(
         source.addEventListener(name, handle(name));
       }
       source.addEventListener("guest.up-next", handleUpNext);
+      source.addEventListener("session.ended", () => onEndedRef.current?.());
       source.onopen = () => {
         backoff = 1000;
       };

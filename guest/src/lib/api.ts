@@ -70,11 +70,19 @@ export class GuestClient {
   // id-keyed REST endpoints can be called.
   static async resolve(
     token: string,
-  ): Promise<{ sessionID: number; locale: string }> {
+  ): Promise<{ sessionID: number; locale: string; active: boolean }> {
     const res = await fetch(`${BASE}/api/s/${encodeURIComponent(token)}`);
     if (!res.ok) throw new Error(`session not found (${res.status})`);
-    const body = (await res.json()) as { sessionId: number; locale?: string };
-    return { sessionID: body.sessionId, locale: body.locale ?? "en" };
+    const body = (await res.json()) as {
+      sessionId: number;
+      locale?: string;
+      active?: boolean;
+    };
+    return {
+      sessionID: body.sessionId,
+      locale: body.locale ?? "en",
+      active: body.active !== false,
+    };
   }
 
   join(deviceUuid: string, name: string): Promise<Guest> {

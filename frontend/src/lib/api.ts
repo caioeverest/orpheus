@@ -215,12 +215,26 @@ async function getSession(id: number): Promise<Session> {
 
 // ---- App facade: cloud (fetch) + native (Wails) under one surface ----
 
+export interface BackendHealth {
+  status: string;
+  db: string;
+  mode: string;
+  version: string;
+}
+
 export const App = {
   // native passthroughs
   EmbedBaseURL: () => WailsApp.EmbedBaseURL(),
   OSTTracks: () => WailsApp.OSTTracks(),
   Version: () => WailsApp.Version(),
   ApplyDisplayMode: (mode: string) => WailsApp.ApplyDisplayMode(mode),
+
+  // backend status probe for the Settings → Status view
+  Health: async (): Promise<BackendHealth> => {
+    const res = await fetch(`${API_BASE_URL}/healthz`);
+    if (!res.ok) throw new Error(`healthz ${res.status}`);
+    return (await res.json()) as BackendHealth;
+  },
 
   // settings live in localStorage; only the icon swap is native
   GetSettings: async (): Promise<Settings> => getStoredSettings(),

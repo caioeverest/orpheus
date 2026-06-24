@@ -20,6 +20,7 @@ import UpNextBanner from "./components/UpNextBanner";
 type Phase =
   | { kind: "loading" }
   | { kind: "error"; message: string }
+  | { kind: "ended" }
   | { kind: "join" }
   | { kind: "ready" };
 
@@ -48,10 +49,18 @@ export default function App() {
     let cancelled = false;
     (async () => {
       try {
-        const { sessionID, locale: loc } = await GuestClient.resolve(token);
+        const {
+          sessionID,
+          locale: loc,
+          active,
+        } = await GuestClient.resolve(token);
         if (cancelled) return;
         setLocale(normalizeLocale(loc));
         setClient(new GuestClient(token, sessionID));
+        if (!active) {
+          setPhase({ kind: "ended" });
+          return;
+        }
         const stored = loadGuest(token);
         if (stored) {
           setGuest(stored);
@@ -85,7 +94,8 @@ export default function App() {
       navigator.vibrate([200, 100, 200]);
     }
   }, []);
-  useGuestEvents(eventsURL, setItems, onUpNext);
+  const onEnded = useCallback(() => setPhase({ kind: "ended" }), []);
+  useGuestEvents(eventsURL, setItems, onUpNext, onEnded);
 
   const refreshQueue = () => {
     client
@@ -117,6 +127,18 @@ export default function App() {
         <div>
           <p className="text-5xl">🎤</p>
           <p className="mt-4 text-lg font-semibold">{phase.message}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase.kind === "ended") {
+    return (
+      <div className="grid min-h-full place-items-center px-8 text-center">
+        <div>
+          <p className="text-5xl">🎉</p>
+          <p className="mt-4 text-lg font-semibold">{t("app.endedTitle")}</p>
+          <p className="mt-2 text-sm text-white/60">{t("app.endedHint")}</p>
         </div>
       </div>
     );

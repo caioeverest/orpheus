@@ -56,6 +56,9 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     "app.loading": "Loading…",
     "app.errMissing": "Missing session — rescan the QR.",
     "app.errEnded": "This party has ended or the link is invalid.",
+    "app.endedTitle": "This party has ended",
+    "app.endedHint":
+      "The host closed this session, so you can't add songs anymore.",
   },
   "pt-BR": {
     "name.subtitle": "Entre na festa e adicione suas músicas.",
@@ -107,6 +110,9 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     "app.loading": "Carregando…",
     "app.errMissing": "Sessão ausente — escaneie o QR novamente.",
     "app.errEnded": "Esta festa terminou ou o link é inválido.",
+    "app.endedTitle": "Esta festa terminou",
+    "app.endedHint":
+      "O anfitrião encerrou esta sessão, então você não pode mais adicionar músicas.",
   },
 };
 

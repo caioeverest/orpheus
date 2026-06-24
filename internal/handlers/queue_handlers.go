@@ -34,6 +34,16 @@ func (r *Router) appendQueue(c *gin.Context) {
 	}
 
 	sessionID := sessionIDOf(c)
+	sess, err := r.sessions.Get(c.Request.Context(), sessionID)
+	if err != nil {
+		r.fail(c, err)
+		return
+	}
+	if !sess.Active() {
+		abort(c, http.StatusConflict, "session ended")
+		return
+	}
+
 	var guestID *int64
 	if roleOf(c) == roleGuest {
 		guest, err := r.guests.Resolve(c.Request.Context(), sessionID, req.DeviceUUID)

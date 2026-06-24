@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { App, Settings } from "../lib/api";
+import {
+  App,
+  Settings,
+  API_BASE_URL,
+  activeCreds,
+  type BackendHealth,
+} from "../lib/api";
 import { useT, type TFunc } from "../lib/i18n";
 import MicSettings from "./MicSettings";
 import ScoringSettings from "./ScoringSettings";
@@ -11,7 +17,7 @@ interface Props {
   onSave: (next: Settings) => Promise<void>;
 }
 
-type Tab = "playback" | "microphone" | "scoring" | "appearance";
+type Tab = "playback" | "microphone" | "scoring" | "appearance" | "status";
 
 const DEFAULTS = {
   gap: 20,
@@ -117,6 +123,7 @@ export default function SettingsPanel({ settings, onClose, onSave }: Props) {
           <TabButton t={t} tab="microphone" active={tab} onSelect={setTab} />
           <TabButton t={t} tab="scoring" active={tab} onSelect={setTab} />
           <TabButton t={t} tab="appearance" active={tab} onSelect={setTab} />
+          <TabButton t={t} tab="status" active={tab} onSelect={setTab} />
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
@@ -172,6 +179,8 @@ export default function SettingsPanel({ settings, onClose, onSave }: Props) {
           )}
 
           {tab === "microphone" && <MicSettings />}
+
+          {tab === "status" && <StatusView t={t} />}
 
           {tab === "scoring" && <ScoringSettings />}
 
@@ -230,6 +239,91 @@ export default function SettingsPanel({ settings, onClose, onSave }: Props) {
           Orpheus{version ? ` · v${version}` : ""} — {t("app.karaoke")}
         </div>
       </div>
+    </div>
+  );
+}
+
+function StatusView({ t }: { t: TFunc }) {
+  const [health, setHealth] = useState<BackendHealth | null>(null);
+  const [state, setState] = useState<"checking" | "online" | "offline">(
+    "checking",
+  );
+  const creds = activeCreds();
+
+  const probe = () => {
+    setState("checking");
+    App.Health()
+      .then((h) => {
+        setHealth(h);
+        setState("online");
+      })
+      .catch(() => {
+        setHealth(null);
+        setState("offline");
+      });
+  };
+
+  useEffect(probe, []);
+
+  const dot =
+    state === "online"
+      ? "bg-emerald-400"
+      : state === "offline"
+        ? "bg-rose-400"
+        : "bg-amber-400";
+
+  return (
+    <div className="flex flex-col gap-3">
+      <StatusRow label={t("status.connection")}>
+        <span className="flex items-center gap-2">
+          <span className={`h-2 w-2 rounded-full ${dot}`} />
+          {t(
+            state === "online"
+              ? "status.online"
+              : state === "offline"
+                ? "status.offline"
+                : "status.checking",
+          )}
+        </span>
+      </StatusRow>
+      <StatusRow label={t("status.backend")}>
+        <span className="truncate font-mono text-xs">{API_BASE_URL}</span>
+      </StatusRow>
+      <StatusRow label={t("status.database")}>
+        {health ? health.db : "—"}
+      </StatusRow>
+      <StatusRow label={t("status.mode")}>
+        {health ? health.mode : "—"}
+      </StatusRow>
+      <StatusRow label={t("status.serverVersion")}>
+        {health ? health.version : "—"}
+      </StatusRow>
+      <StatusRow label={t("status.session")}>
+        {creds && creds.sessionId > 0
+          ? `#${creds.sessionId}`
+          : t("status.none")}
+      </StatusRow>
+      <button
+        onClick={probe}
+        className="mt-1 self-start rounded-lg border border-white/10 px-3 py-1.5 text-xs text-neutral-300 transition hover:bg-white/5"
+      >
+        {t("status.refresh")}
+      </button>
+    </div>
+  );
+}
+
+function StatusRow({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-sm">
+      <span className="text-xs text-neutral-400">{label}</span>
+      <span className="min-w-0 text-right text-neutral-100">{children}</span>
     </div>
   );
 }
