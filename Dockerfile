@@ -31,7 +31,7 @@ RUN rm -rf internal/guestweb/dist && mkdir -p internal/guestweb/dist
 COPY --from=guest-builder /app/internal/guestweb/dist/. internal/guestweb/dist/
 ARG VERSION=dev
 RUN CGO_ENABLED=0 GOOS=linux go build \
-      -tags server \
+      -tags server,production \
       -trimpath \
       -ldflags "-s -w -X 'github.com/caioeverest/orpheus/internal/buildinfo.Version=${VERSION}'" \
       -o /out/orpheus-server .
