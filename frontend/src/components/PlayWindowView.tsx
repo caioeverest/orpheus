@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { App, type QueueItem, type Settings } from "../lib/api";
 import { useSessionEvents } from "../lib/useSessionEvents";
 import { I18nProvider, normalizeLocale } from "../lib/i18n";
@@ -17,24 +17,37 @@ export default function PlayWindowView() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [sessionID, setSessionID] = useState<number | null>(null);
 
-  const refresh = useCallback(async () => {
-    try {
-      const session = await App.ActiveSession();
-      setSessionID(session.ID);
-      const [q, cfg] = await Promise.all([
-        App.QueueList(session.ID),
-        App.GetSettings(),
-      ]);
-      setQueue(q);
-      setSettings(cfg);
-    } catch (e) {
-      console.error(e);
-    }
-  }, []);
-
+  // The play window opens as a separate webview and pulls the host session that
+  // the main window stores after StartSession. Those race — with a slower
+  // (production) backend the window can ask before the session exists — so we
+  // retry until it is available instead of giving up after one empty attempt.
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    let cancelled = false;
+    let timer: number | null = null;
+
+    const attempt = async () => {
+      try {
+        const session = await App.ActiveSession();
+        if (cancelled) return;
+        setSessionID(session.ID);
+        const [q, cfg] = await Promise.all([
+          App.QueueList(session.ID),
+          App.GetSettings(),
+        ]);
+        if (cancelled) return;
+        setQueue(q);
+        setSettings(cfg);
+      } catch {
+        if (!cancelled) timer = window.setTimeout(attempt, 600);
+      }
+    };
+    attempt();
+
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, []);
 
   useSessionEvents(sessionID, setQueue);
 
