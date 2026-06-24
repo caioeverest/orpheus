@@ -16,13 +16,22 @@ import {
 export { mapQueueItem, QueueStatus };
 export type { QueueItem, RawQueueItem };
 
-const PROD_BASE_URL = "https://orpheus.everest.codes";
-const DEV_HOST_KEY = "dev-host-key";
+// Baked into the binary at build time so a distributed desktop app reaches the
+// backend with zero configuration — a non-technical user never sets anything.
+// The hardcoded values are authoritative; only if one is left blank does the
+// build fall back to the matching VITE_* env var (handy for dev or a custom
+// deployment). To repoint the app, edit the constant and rebuild.
+const BAKED_API_URL = "https://orpheus.everest.codes";
+const BAKED_HOST_KEY = "dev-host-key";
 
-export const API_BASE_URL: string =
-  import.meta.env.VITE_ORPHEUS_API_URL?.replace(/\/$/, "") || PROD_BASE_URL;
+export const API_BASE_URL: string = (
+  BAKED_API_URL ||
+  import.meta.env.VITE_ORPHEUS_API_URL ||
+  ""
+).replace(/\/$/, "");
 
-const HOST_KEY: string = import.meta.env.VITE_ORPHEUS_HOST_KEY || DEV_HOST_KEY;
+const HOST_KEY: string =
+  BAKED_HOST_KEY || import.meta.env.VITE_ORPHEUS_HOST_KEY || "";
 
 // ---- shared models (mirror the backend camelCase JSON) ----
 
