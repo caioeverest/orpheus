@@ -25,7 +25,9 @@ export interface Playback {
   upcoming: QueueItem[];
   stageRef: RefObject<HTMLDivElement>;
   preloadRef: RefObject<HTMLDivElement>;
+  canStart: boolean;
   togglePlay: () => void;
+  start: () => void;
   stop: () => void;
   skip: () => void;
   restart: () => void;
@@ -208,15 +210,18 @@ export function usePlayback(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Auto-start the next song whenever the player is idle and the queue has one.
-  // This also covers the dual-window case, where the play window loads its
-  // queue asynchronously after the player has already mounted.
-  useEffect(() => {
-    if (phase !== "idle" || currentId !== null) return;
-    const playing = items.find((it) => it.Status === QueueStatus.StatusPlaying);
-    const first = playing ?? upcoming[0] ?? null;
-    if (first) startItem(first, !playing);
-  }, [phase, currentId, items, upcoming, startItem]);
+  // The first playback must be user-initiated: webviews block audible autoplay
+  // without a gesture, so we do NOT auto-play on mount — the Start button
+  // (PlayView overlay / TransportBar) kicks it off. Once the user starts once,
+  // the gap->advance transitions are allowed to play the rest automatically.
+  const canStart =
+    phase === "idle"
+      ? items.some(
+          (it) =>
+            it.Status === QueueStatus.StatusQueued ||
+            it.Status === QueueStatus.StatusPlaying,
+        )
+      : currentId !== null;
 
   useEffect(() => {
     const container = preloadRef.current;
@@ -249,6 +254,31 @@ export function usePlayback(
       setIsPaused(true);
     }
   }, [isPaused]);
+
+  // Force-start playback from a user gesture. Covers the case where the webview
+  // blocks audible autoplay, so auto-start loaded a song but never actually
+  // played it: a real click here kicks it off. Also starts the next queued song
+  // when idle, or ends the gap early.
+  const start = useCallback(() => {
+    if (phase === "gap") {
+      clearGap();
+      advance();
+      return;
+    }
+    if (currentId !== null) {
+      playerRef.current?.play();
+      setIsPaused(false);
+      void micStart().then((ok) => {
+        if (!ok) setScoreUnavailable(true);
+      });
+      return;
+    }
+    const playing = itemsRef.current.find(
+      (it) => it.Status === QueueStatus.StatusPlaying,
+    );
+    const first = playing ?? nextQueued(itemsRef.current) ?? null;
+    if (first) startItem(first, !playing);
+  }, [phase, currentId, advance, clearGap, startItem, micStart]);
 
   const stop = useCallback(() => {
     playerRef.current?.stop();
@@ -291,14 +321,15 @@ export function usePlayback(
   const inCountdown = phase === "gap" && gapRemaining <= countdownSeconds;
   const inScore = phase === "gap" && !inCountdown;
 
-  const controlsRef = useRef({ togglePlay, stop, skip, restart });
-  controlsRef.current = { togglePlay, stop, skip, restart };
+  const controlsRef = useRef({ togglePlay, start, stop, skip, restart });
+  controlsRef.current = { togglePlay, start, stop, skip, restart };
 
   useEffect(
     () =>
       onPlaybackCommand((action) => {
         const c = controlsRef.current;
         if (action === "toggle") c.togglePlay();
+        else if (action === "start") c.start();
         else if (action === "stop") c.stop();
         else if (action === "skip") c.skip();
         else if (action === "restart") c.restart();
@@ -352,7 +383,9 @@ export function usePlayback(
     upcoming,
     stageRef,
     preloadRef,
+    canStart,
     togglePlay,
+    start,
     stop,
     skip,
     restart,

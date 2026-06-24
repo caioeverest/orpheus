@@ -32,6 +32,16 @@ export default function PlayView({
         </div>
 
         {pb.phase === "idle" && <EndScoreboard />}
+        {pb.phase === "idle" && pb.canStart && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+            <button
+              onClick={pb.start}
+              className="rounded-full bg-emerald-500 px-10 py-5 text-xl font-semibold text-black shadow-2xl transition hover:bg-emerald-400 active:scale-95"
+            >
+              {`▶ ${t("play.start")}`}
+            </button>
+          </div>
+        )}
         {pb.playerErrorCode !== null && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/80 text-center">
             <div className="max-w-md px-6">
@@ -66,6 +76,8 @@ export default function PlayView({
         <TransportBar
           phase={pb.phase}
           isPaused={pb.isPaused}
+          canStart={pb.canStart}
+          onStart={pb.start}
           onToggle={pb.togglePlay}
           onStop={pb.stop}
           onSkip={pb.skip}

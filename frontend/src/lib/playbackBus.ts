@@ -1,6 +1,6 @@
 import { Events } from "@wailsio/runtime";
 
-export type PlaybackAction = "toggle" | "stop" | "skip" | "restart";
+export type PlaybackAction = "toggle" | "start" | "stop" | "skip" | "restart";
 
 export interface PlaybackStateMsg {
   currentId: number | null;

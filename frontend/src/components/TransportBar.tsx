@@ -4,6 +4,8 @@ import { useT } from "../lib/i18n";
 interface Props {
   phase: PlaybackPhase;
   isPaused: boolean;
+  canStart: boolean;
+  onStart: () => void;
   onToggle: () => void;
   onStop: () => void;
   onSkip: () => void;
@@ -16,6 +18,8 @@ const buttonClass =
 export default function TransportBar({
   phase,
   isPaused,
+  canStart,
+  onStart,
   onToggle,
   onStop,
   onSkip,
@@ -26,6 +30,13 @@ export default function TransportBar({
 
   return (
     <div className="absolute inset-x-0 bottom-0 z-10 flex items-center justify-center gap-3 bg-gradient-to-t from-black/80 to-transparent px-4 py-5">
+      <button
+        onClick={onStart}
+        disabled={!canStart}
+        className="rounded-full border border-emerald-400/40 bg-emerald-500/20 px-5 py-2 text-sm font-medium text-emerald-200 transition hover:bg-emerald-500/30 disabled:opacity-30"
+      >
+        {`▶ ${t("transport.start")}`}
+      </button>
       <button onClick={onToggle} disabled={!playing} className={buttonClass}>
         {isPaused ? `▶ ${t("transport.play")}` : `❚❚ ${t("transport.pause")}`}
       </button>

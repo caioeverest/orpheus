@@ -140,6 +140,7 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     "play.idleHint": "Add songs from Manage to begin.",
     "play.retry": "Retry",
     "play.skip": "Skip",
+    "play.start": "Start playing",
     "error.embedTitle": "This video can’t be embedded",
     "error.embedHint":
       "Its uploader disabled playback on other sites. Skip it, or choose a different version from Manage.",
@@ -154,6 +155,7 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     "error.genericHint": "It may be unavailable or blocked from embedding.",
 
     "transport.play": "Play",
+    "transport.start": "Start",
     "transport.pause": "Pause",
     "transport.restart": "Restart",
     "transport.stop": "Stop",
@@ -333,6 +335,7 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     "play.idleHint": "Adicione músicas em Gerenciar para começar.",
     "play.retry": "Tentar de novo",
     "play.skip": "Pular",
+    "play.start": "Começar a tocar",
     "error.embedTitle": "Este vídeo não pode ser incorporado",
     "error.embedHint":
       "Quem enviou desativou a reprodução em outros sites. Pule-o ou escolha outra versão em Gerenciar.",
@@ -349,6 +352,7 @@ const dictionaries: Record<Locale, Record<string, string>> = {
       "Pode estar indisponível ou bloqueado para incorporação.",
 
     "transport.play": "Tocar",
+    "transport.start": "Iniciar",
     "transport.pause": "Pausar",
     "transport.restart": "Reiniciar",
     "transport.stop": "Parar",
