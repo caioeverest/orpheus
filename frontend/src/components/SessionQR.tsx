@@ -13,6 +13,29 @@ interface Props {
 export default function SessionQR({ url, onClose }: Props) {
   const t = useT();
   const [dataURL, setDataURL] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  const copyLink = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        // Fallback for insecure origins where the Clipboard API is unavailable.
+        const ta = document.createElement("textarea");
+        ta.value = url;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* clipboard blocked — the URL is still shown below to copy manually */
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -53,9 +76,14 @@ export default function SessionQR({ url, onClose }: Props) {
         <span className="w-full truncate text-center text-xs text-neutral-500">
           {url}
         </span>
-        <Button variant="primary" onClick={onClose}>
-          {t("leaderboard.close")}
-        </Button>
+        <div className="flex w-full gap-2">
+          <Button variant="primary" onClick={copyLink} className="flex-1">
+            {copied ? t("qr.copied") : t("qr.copy")}
+          </Button>
+          <Button onClick={onClose} className="flex-1">
+            {t("leaderboard.close")}
+          </Button>
+        </div>
       </div>
     </div>
   );
