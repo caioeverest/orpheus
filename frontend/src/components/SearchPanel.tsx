@@ -22,6 +22,7 @@ export default function SearchPanel({ onAdd }: Props) {
   const [error, setError] = useState(false);
   const [singers, setSingers] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState<string | null>(null);
+  const [addError, setAddError] = useState<string | null>(null);
   const [searched, setSearched] = useState("");
 
   const runSearch = () => {
@@ -46,11 +47,12 @@ export default function SearchPanel({ onAdd }: Props) {
   const submit = async (r: SearchResult) => {
     const id = r.Candidate.VideoID;
     setAdding(id);
+    setAddError(null);
     try {
       await onAdd(r, singers[id] ?? "");
       setSingers((prev) => ({ ...prev, [id]: "" }));
     } catch (e) {
-      console.error(e);
+      setAddError(e instanceof Error ? e.message : "Could not add the song.");
     } finally {
       setAdding(null);
     }
@@ -88,6 +90,10 @@ export default function SearchPanel({ onAdd }: Props) {
           {t("search.search")}
         </Button>
       </form>
+
+      {addError && (
+        <p className="-mt-1 px-1 text-sm text-rose-400">{addError}</p>
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
         {!searched && (

@@ -24,6 +24,7 @@ export default function SearchView({
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [addingID, setAddingID] = useState<string | null>(null);
+  const [addedIDs, setAddedIDs] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
@@ -52,6 +53,7 @@ export default function SearchView({
         artworkUrl: r.artworkUrl ?? r.thumbnailUrl,
         singerName,
       });
+      setAddedIDs((prev) => new Set(prev).add(r.videoId));
       onAdded();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not add song");
@@ -102,10 +104,18 @@ export default function SearchView({
             <button
               onClick={() => add(r)}
               disabled={addingID === r.videoId}
-              className="h-11 w-11 shrink-0 rounded-full bg-fuchsia-500/20 text-xl font-bold text-fuchsia-200 transition active:scale-95 disabled:opacity-40"
+              className={`h-11 w-11 shrink-0 rounded-full text-xl font-bold transition active:scale-95 disabled:opacity-60 ${
+                addedIDs.has(r.videoId)
+                  ? "bg-emerald-500/25 text-emerald-300"
+                  : "bg-fuchsia-500/20 text-fuchsia-200"
+              }`}
               aria-label={`Add ${r.title}`}
             >
-              {addingID === r.videoId ? "…" : "+"}
+              {addingID === r.videoId
+                ? "…"
+                : addedIDs.has(r.videoId)
+                  ? "✓"
+                  : "+"}
             </button>
           </li>
         ))}

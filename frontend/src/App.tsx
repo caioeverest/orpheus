@@ -82,8 +82,8 @@ function AppView() {
   }, [mode]);
 
   const handleAdd = async (r: SearchResult, singer: string) => {
-    if (!session) return;
-    await App.AddToQueue(
+    if (!session) throw new Error("No active session — restart the session.");
+    const item = await App.AddToQueue(
       session.ID,
       new AddInput({
         VideoID: r.Candidate.VideoID,
@@ -92,6 +92,11 @@ function AppView() {
         ArtworkURL: resultArtwork(r),
         SingerName: singer.trim() || "Guest",
       }),
+    );
+    // Reflect the add immediately instead of waiting for the SSE delta; the
+    // snapshot/queue.changed event dedupes by id when it arrives.
+    setQueue((prev) =>
+      prev.some((q) => q.ID === item.ID) ? prev : [...prev, item],
     );
   };
 
