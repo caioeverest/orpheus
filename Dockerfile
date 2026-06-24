@@ -38,13 +38,22 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
 
 # ---- Stage 3: slim runtime with yt-dlp baked in ----
 FROM debian:bookworm-slim AS runtime
+# TARGETARCH is provided by BuildKit (amd64 on Heroku, arm64 on Apple Silicon).
+# yt-dlp ships per-arch self-contained PyInstaller binaries; pick the matching
+# one so the runtime image works natively on both.
+ARG TARGETARCH
 # ca-certificates: TLS to YouTube/push services. ffmpeg: yt-dlp post-processing.
-# The yt-dlp_linux release asset is a self-contained PyInstaller binary (bundles
-# its own Python), so no system python3 is required.
+# The yt-dlp_linux* release assets bundle their own Python, so no system
+# python3 is required.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates ffmpeg curl \
+    && case "${TARGETARCH}" in \
+         amd64) ytdlp_asset=yt-dlp_linux ;; \
+         arm64) ytdlp_asset=yt-dlp_linux_aarch64 ;; \
+         *)     ytdlp_asset=yt-dlp_linux ;; \
+       esac \
     && curl -fsSL -o /usr/local/bin/yt-dlp \
-         https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux \
+         "https://github.com/yt-dlp/yt-dlp/releases/latest/download/${ytdlp_asset}" \
     && chmod +x /usr/local/bin/yt-dlp \
     && apt-get purge -y curl \
     && apt-get autoremove -y \
