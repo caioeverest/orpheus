@@ -180,7 +180,7 @@ function requireSession(): HostSession {
 }
 
 async function getSession(id: number): Promise<Session> {
-  return request<Session>(`/sessions/${id}`);
+  return mapSession(await request<RawSession>(`/sessions/${id}`));
 }
 
 // ---- App facade: cloud (fetch) + native (Wails) under one surface ----
@@ -230,9 +230,11 @@ export const App = {
     return getSession(held.sessionId);
   },
   EndSession: async (id: number): Promise<Session> => {
-    const sess = await request<Session>(`/sessions/${id}/end`, {
-      method: "POST",
-    });
+    const sess = mapSession(
+      await request<RawSession>(`/sessions/${id}/end`, {
+        method: "POST",
+      }),
+    );
     setCreds(null);
     await WailsApp.ClearHostSession();
     return sess;
@@ -322,6 +324,22 @@ export const App = {
     return (body.results ?? []).map(mapSearchResult);
   },
 };
+
+interface RawSession {
+  id: number;
+  startedAt: string;
+  endedAt?: string | null;
+  active: boolean;
+}
+
+function mapSession(raw: RawSession): Session {
+  return {
+    ID: raw.id,
+    StartedAt: raw.startedAt,
+    EndedAt: raw.endedAt ?? null,
+    Active: raw.active,
+  };
+}
 
 interface RawSessionSummary {
   id: number;
