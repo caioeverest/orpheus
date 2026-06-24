@@ -5,10 +5,10 @@
 	"info": {
 		"0000": {
 			"ProductVersion": "0.1.0",
-			"CompanyName": "My Company",
+			"CompanyName": "EverestCodes",
 			"FileDescription": "A orpheus application",
-			"LegalCopyright": "© 2026, My Company",
-			"ProductName": "My Product",
+			"LegalCopyright": "(c) 2026, EverestCodes",
+			"ProductName": "Orpheus",
 			"Comments": "This is a comment"
 		}
 	}

@@ -10,13 +10,13 @@
     <Installer
         Path="orpheus"
         Arguments=""
-        InstallLocation="C:\Program Files\My Company\My Product">
+        InstallLocation="C:\Program Files\EverestCodes\Orpheus">
     </Installer>
     <PackageInformation
-        PackageName="My Product"
-        PackageDisplayName="My Product"
-        PublisherName="CN=My Company"
-        PublisherDisplayName="My Company"
+        PackageName="Orpheus"
+        PackageDisplayName="Orpheus"
+        PublisherName="CN=EverestCodes"
+        PublisherDisplayName="EverestCodes"
         Version="0.1.0.0"
         PackageDescription="A orpheus application">
         <Capabilities>
@@ -25,9 +25,9 @@
         </Capabilities>
         <Applications>
             <Application
-                Id="com.example.orpheus"
+                Id="com.everestcodes.orpheus"
                 Description="A orpheus application"
-                DisplayName="My Product"
+                DisplayName="Orpheus"
                 ExecutableName="orpheus"
                 EntryPoint="Windows.FullTrustApplication">
                 
@@ -41,8 +41,8 @@
         </Dependencies>
         <Properties>
             <Framework>false</Framework>
-            <DisplayName>My Product</DisplayName>
-            <PublisherDisplayName>My Company</PublisherDisplayName>
+            <DisplayName>Orpheus</DisplayName>
+            <PublisherDisplayName>EverestCodes</PublisherDisplayName>
             <Description>A orpheus application</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>
