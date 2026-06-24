@@ -48,20 +48,23 @@ function AppView() {
       const s = await App.StartSession();
       setSession(s);
       setQRURL(activeCreds()?.qrUrl ?? "");
-      const [q, cfg] = await Promise.all([
-        App.QueueList(s.ID),
-        App.GetSettings(),
-      ]);
-      setQueue(q);
-      setSettings(cfg);
+      setQueue(await App.QueueList(s.ID));
     } catch (e) {
       console.error(e);
     }
   }, []);
 
+  // Settings live in localStorage and must not depend on the cloud session, so
+  // the panel still opens when the backend is unreachable.
+  useEffect(() => {
+    App.GetSettings()
+      .then(setSettings)
+      .catch((e) => console.error(e));
+    App.ApplyStoredIcon().catch(() => {});
+  }, []);
+
   useEffect(() => {
     refresh();
-    App.ApplyStoredIcon().catch(() => {});
   }, [refresh]);
 
   useSessionEvents(session?.ID ?? null, setQueue);
