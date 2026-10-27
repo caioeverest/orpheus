@@ -23,7 +23,8 @@ on a TV or projector — just like presenter mode in a slideshow.
   performance (pitch, energy, timing) when the song ends, with a dramatic
   reveal and confetti for the big numbers.
 - **🏆 Leaderboard** — every session keeps a running scoreboard, shown
-  automatically when the queue runs out.
+  automatically when the queue runs out. The end-of-session overlay shows the
+  top 3 singers; the full list stays in the Leaderboard tab.
 - **🌍 English & Português (Brasil)** — switch language in Settings.
 - **💾 Remembers your preferences** — gap length, screens, language, and more.
 
