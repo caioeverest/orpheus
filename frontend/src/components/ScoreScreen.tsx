@@ -14,10 +14,7 @@ export default function ScoreScreen({ item, result, unavailable }: Props) {
   if (!item) return null;
 
   return (
-    <div
-      className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 overflow-hidden bg-black/85 backdrop-blur-sm"
-      style={{ zoom: 0.85 }}
-    >
+    <div className="overlay-zoom absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 overflow-hidden bg-black/85 backdrop-blur-sm">
       <p className="text-3xl tracking-[0.3em] text-neutral-400 uppercase">
         {item.SingerName}
       </p>
