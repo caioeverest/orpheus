@@ -14,16 +14,18 @@ export default function ScoreScreen({ item, result, unavailable }: Props) {
   if (!item) return null;
 
   return (
-    <div className="overlay-zoom absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 overflow-hidden bg-black/85 backdrop-blur-sm">
-      <p className="text-3xl tracking-[0.3em] text-neutral-400 uppercase">
+    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-5 overflow-hidden bg-black/85 backdrop-blur-sm">
+      <p className="text-[clamp(1.25rem,2vw,1.6rem)] tracking-[0.3em] text-neutral-400 uppercase">
         {item.SingerName}
       </p>
-      <h2 className="max-w-6xl px-6 text-center text-8xl font-semibold tracking-tight text-neutral-100">
+      <h2 className="max-w-6xl px-6 text-center text-[clamp(2rem,4.5vw,5.1rem)] font-semibold tracking-tight text-neutral-100">
         {item.Title}
       </h2>
 
       {unavailable ? (
-        <p className="text-5xl text-neutral-400">{t("score.noMic")}</p>
+        <p className="text-[clamp(1.5rem,3vw,2.55rem)] text-neutral-400">
+          {t("score.noMic")}
+        </p>
       ) : result === null ? (
         <Suspense t={t} />
       ) : (

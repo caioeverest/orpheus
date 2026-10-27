@@ -127,11 +127,6 @@ button:active:not(:disabled) {
   outline: none;
 }
 
-/* Shared scale for the full-screen score overlays. */
-@utility overlay-zoom {
-  zoom: 0.85;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

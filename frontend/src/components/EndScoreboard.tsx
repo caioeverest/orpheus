@@ -46,8 +46,8 @@ export default function EndScoreboard({ entries: entriesProp }: Props) {
   }
 
   return (
-    <div className="overlay-zoom absolute inset-0 flex flex-col items-center justify-center gap-6 bg-black/85 px-6">
-      <h2 className="text-9xl font-black tracking-tight text-neutral-100">
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-black/85 px-6">
+      <h2 className="text-[clamp(2.5rem,6vw,6.75rem)] font-black tracking-tight text-neutral-100">
         {t("leaderboard.title")}
       </h2>
       <div className="w-full max-w-6xl">
