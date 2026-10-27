@@ -59,7 +59,7 @@ jobs:
         run: golangci-lint run ./...
 
   frontend:
-    name: Frontend — types & format
+    name: Frontend — types, tests & format
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -77,6 +77,10 @@ jobs:
       - name: Prettier check
         working-directory: frontend
         run: npx prettier --check "src/**/*.{ts,tsx,css}"
+
+      - name: Unit tests
+        working-directory: frontend
+        run: npm test
 
       - name: Build (type-check + bundle)
         working-directory: frontend
