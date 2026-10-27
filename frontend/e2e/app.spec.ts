@@ -31,3 +31,19 @@ test("play window mounts without crashing", async ({ page }) => {
   await expect(page.locator("body")).not.toBeEmpty();
   expect(errors).toEqual([]);
 });
+
+test("dev scoreboard ranks the top three singers", async ({ page }) => {
+  await withoutNativeIpc(page);
+  await page.goto("/play");
+  await page.getByRole("button", { name: "Board" }).click();
+
+  await expect(
+    page.getByRole("heading", { name: "Leaderboard" }),
+  ).toBeVisible();
+
+  const rows = await page.locator("ol li").allTextContents();
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toContain("Bob");
+  expect(rows[1]).toContain("Ana");
+  expect(rows[2]).toContain("Dev Singer");
+});
