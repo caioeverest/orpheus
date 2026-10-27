@@ -4,7 +4,7 @@ export type Locale = "en" | "pt-BR";
 
 type Vars = Record<string, string | number>;
 
-const dictionaries: Record<Locale, Record<string, string>> = {
+export const dictionaries: Record<Locale, Record<string, string>> = {
   en: {
     "app.karaoke": "Karaoke",
     "nav.play": "▶ Play",

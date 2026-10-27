@@ -30,4 +30,15 @@ describe("topEntries", () => {
 
     expect(topEntries(board)).toHaveLength(2);
   });
+
+  it("ranks by average, then total, then name", () => {
+    const board: LeaderboardEntry[] = [
+      { SingerName: "B", Songs: 3, TotalScore: 300, AverageScore: 90 },
+      { SingerName: "C", Songs: 1, TotalScore: 100, AverageScore: 95 },
+      { SingerName: "A", Songs: 2, TotalScore: 200, AverageScore: 90 },
+      { SingerName: "D", Songs: 1, TotalScore: 100, AverageScore: 95 },
+    ];
+
+    expect(topEntries(board).map((e) => e.SingerName)).toEqual(["C", "D", "B"]);
+  });
 });
