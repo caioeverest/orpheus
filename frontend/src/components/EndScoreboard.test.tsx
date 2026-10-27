@@ -60,4 +60,16 @@ describe("EndScoreboard", () => {
     expect(mocks.ActiveSession).not.toHaveBeenCalled();
     expect(mocks.Leaderboard).not.toHaveBeenCalled();
   });
+
+  it("replaces the idle state when entries arrive after mount", async () => {
+    mocks.ActiveSession.mockRejectedValue(new Error("no session"));
+
+    const { rerender } = render(<EndScoreboard />);
+    expect(await screen.findByText("play.idleTitle")).toBeInTheDocument();
+
+    rerender(<EndScoreboard entries={board} />);
+
+    expect(await screen.findByText("leaderboard.title")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  });
 });

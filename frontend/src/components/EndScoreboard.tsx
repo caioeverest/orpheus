@@ -17,7 +17,10 @@ export default function EndScoreboard({ entries: entriesProp }: Props) {
   );
 
   useEffect(() => {
-    if (entriesProp) return;
+    if (entriesProp) {
+      setEntries(entriesProp);
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
