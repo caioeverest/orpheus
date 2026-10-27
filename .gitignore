@@ -3,6 +3,8 @@
 bin
 frontend/dist
 frontend/node_modules
+frontend/test-results
+frontend/playwright-report
 guest/node_modules
 # The guest bundle is built into the Go embed dir; only the committed
 # placeholder internal/guestweb/dist/index.html is tracked so the build never
