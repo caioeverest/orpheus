@@ -6,11 +6,18 @@ import ScoreboardList from "./ScoreboardList";
 
 // Shown on the play surface when the queue is exhausted and nothing is playing:
 // the session scoreboard, or the idle hint when no one has scored yet.
-export default function EndScoreboard() {
+interface Props {
+  entries?: LeaderboardEntry[];
+}
+
+export default function EndScoreboard({ entries: entriesProp }: Props) {
   const t = useT();
-  const [entries, setEntries] = useState<LeaderboardEntry[] | null>(null);
+  const [entries, setEntries] = useState<LeaderboardEntry[] | null>(
+    entriesProp ?? null,
+  );
 
   useEffect(() => {
+    if (entriesProp) return;
     let cancelled = false;
     (async () => {
       try {
@@ -24,7 +31,7 @@ export default function EndScoreboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [entriesProp]);
 
   if (entries === null) return null;
 

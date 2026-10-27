@@ -1,4 +1,4 @@
-import { QueueStatus, type QueueItem } from "../lib/api";
+import { QueueStatus, type LeaderboardEntry, type QueueItem } from "../lib/api";
 import type { ScoreResult } from "../lib/scoring";
 
 // Developer rollout only: lets a dev jump straight into the play-surface
@@ -31,6 +31,15 @@ export function devScoreResult(overall: number): ScoreResult {
     energy: clamp(overall - 9),
     timing: clamp(overall + 2),
   };
+}
+
+export function devLeaderboard(): LeaderboardEntry[] {
+  return [
+    { SingerName: "Dev Singer", Songs: 3, TotalScore: 264, AverageScore: 88 },
+    { SingerName: "Ana", Songs: 2, TotalScore: 180, AverageScore: 90 },
+    { SingerName: "Bob", Songs: 1, TotalScore: 95, AverageScore: 95 },
+    { SingerName: "Cleo", Songs: 2, TotalScore: 170, AverageScore: 85 },
+  ];
 }
 
 interface Props {

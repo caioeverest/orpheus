@@ -8,6 +8,7 @@ import ScoreScreen from "./ScoreScreen";
 import CountdownOverlay from "./CountdownOverlay";
 import EndScoreboard from "./EndScoreboard";
 import DevScreenNav, {
+  devLeaderboard,
   devScoreItem,
   devScoreResult,
   type DevScreen,
@@ -60,7 +61,13 @@ export default function PlayView({
         </div>
 
         {(pb.phase === "idle" || devScreen === "scoreboard") && (
-          <EndScoreboard />
+          <EndScoreboard
+            entries={
+              IS_DEV && devScreen === "scoreboard"
+                ? devLeaderboard()
+                : undefined
+            }
+          />
         )}
         {IS_DEV && devScreen === "score" && (
           <ScoreScreen
