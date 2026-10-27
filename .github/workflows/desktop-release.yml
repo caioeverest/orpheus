@@ -76,6 +76,33 @@ jobs:
         if: matrix.platform == 'macos'
         run: wails3 package
 
+      - name: Smoke test version (Linux/macOS)
+        if: matrix.platform != 'windows'
+        shell: bash
+        run: |
+          out="$(bin/orpheus --version)"
+          expected="$(tr -d '[:space:]' < internal/buildinfo/version.txt)"
+          echo "$out"
+          case "$out" in
+            *"$expected"*) ;;
+            *) echo "version mismatch: got '$out', want $expected" >&2; exit 1 ;;
+          esac
+
+      - name: Smoke test version (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "orpheus-version.txt"
+          $p = Start-Process -FilePath "bin\orpheus.exe" -ArgumentList "--version" `
+                -Wait -PassThru -RedirectStandardOutput $log
+          if ($p.ExitCode -ne 0) { throw "orpheus --version exited $($p.ExitCode)" }
+          $got = (Get-Content $log -Raw).Trim()
+          $want = (Get-Content internal/buildinfo/version.txt -Raw).Trim()
+          Write-Host $got
+          if ($got -notmatch [regex]::Escape($want)) {
+            throw "version mismatch: got '$got', want $want"
+          }
+
       - name: Package (macOS)
         if: matrix.platform == 'macos'
         shell: bash
