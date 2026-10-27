@@ -1,9 +1,17 @@
 package buildinfo
 
+import (
+	_ "embed"
+	"strings"
+)
+
 var Mode string
 
-// Version is the app version string. Set via -ldflags.
-var Version = "0.0.0"
+//go:embed version.txt
+var versionFile string
+
+// Version is the release version, overridden by -ldflags for server builds.
+var Version string
 
 type Info struct {
 	Mode    string
@@ -11,5 +19,9 @@ type Info struct {
 }
 
 func New() Info {
-	return Info{Mode: Mode, Version: Version}
+	version := Version
+	if version == "" {
+		version = strings.TrimSpace(versionFile)
+	}
+	return Info{Mode: Mode, Version: version}
 }
