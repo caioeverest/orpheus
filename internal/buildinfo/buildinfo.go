@@ -2,6 +2,7 @@ package buildinfo
 
 import (
 	_ "embed"
+	"fmt"
 	"strings"
 )
 
@@ -24,4 +25,11 @@ func New() Info {
 		version = strings.TrimSpace(versionFile)
 	}
 	return Info{Mode: Mode, Version: version}
+}
+
+func (i Info) String() string {
+	if i.Mode == "" {
+		return i.Version
+	}
+	return fmt.Sprintf("%s (%s)", i.Version, i.Mode)
 }

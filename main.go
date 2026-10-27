@@ -8,9 +8,11 @@ package main
 import (
 	"context"
 	"embed"
+	"fmt"
 	"io/fs"
 	"log"
 	"net/http"
+	"os"
 	"sync"
 	"time"
 
@@ -60,6 +62,11 @@ func loadOST() embedsrv.OSTFiles {
 }
 
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "--version" || os.Args[1] == "-version") {
+		fmt.Println(buildinfo.New())
+		return
+	}
+
 	var bound *app.App
 
 	fxApp := fx.New(

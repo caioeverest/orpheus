@@ -10,6 +10,10 @@ run = "wails3 dev"
 description = "Build the production single-binary desktop app"
 run = "wails3 build"
 
+[tasks.version]
+description = "Print the desktop build's version (same buildinfo the app reports)"
+run = "go run . --version"
+
 [tasks.generate]
 description = "Regenerate Wails TypeScript bindings from bound Go services"
 run = "wails3 generate bindings -clean=true -ts"

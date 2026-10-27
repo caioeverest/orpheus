@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/caioeverest/orpheus/internal/buildinfo"
 	"github.com/spf13/cobra"
 )
 
@@ -13,6 +14,10 @@ var rootCmd = &cobra.Command{
 	Use:   "orpheus-server",
 	Short: "Orpheus cloud backend",
 	Long:  "Orpheus cloud backend — the headless HTTP server that owns search, sessions, and the karaoke queue.",
+}
+
+func init() {
+	rootCmd.Version = buildinfo.New().String()
 }
 
 func Execute() {
