@@ -7,8 +7,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/cobra"
 
-	"github.com/caioeverest/orpheus/internal/serverconfig"
-	"github.com/caioeverest/orpheus/internal/serverdb"
+	"github.com/caioeverest/orpheus/eurydice/config"
+	"github.com/caioeverest/orpheus/eurydice/db"
 	"github.com/caioeverest/orpheus/migrations"
 )
 
@@ -26,12 +26,12 @@ var migratorCmd = &cobra.Command{
   migrator version   print the current migration version`,
 	Args: cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		cfg, err := serverconfig.Load()
+		cfg, err := config.Load()
 		if err != nil {
 			return fmt.Errorf("loading config: %w", err)
 		}
 		if cfg.DatabaseURL == "" {
-			return fmt.Errorf("connecting to database: %w", serverdb.ErrMissingDatabaseURL)
+			return fmt.Errorf("connecting to database: %w", db.ErrMissingDatabaseURL)
 		}
 
 		ctx := cmd.Context()

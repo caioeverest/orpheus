@@ -151,9 +151,11 @@ mise run build               # build a production app into ./bin
 
 Project layout:
 
-- `internal/` — the Go backend (clean architecture): `domain` (entities &
-  interfaces), `usecase` (business logic), and adapters for storage (SQLite),
-  YouTube search, metadata, and the embedded helper server.
+- `internal/` — the Orpheus desktop app's Go backend: `app` (fx + Wails wiring),
+  shared `domain`/`buildinfo`, and the embedded frontend/OST assets.
+- `eurydice/` — the Eurydice cloud server's Go packages: `app` (fx composition
+  root), `config`, `db`, `log`, `httpserver`, `handlers`, `realtime`,
+  `guestweb`, `repository`, `usecase`, `auth`, `tools`, `metadata`, `paths`.
 - `frontend/` — the React + TypeScript + Tailwind UI.
 - `ost/` — the between‑song interlude tracks (bundled into the app).
 - `guest/` — the lean React guest web app the cloud server serves at `/s/{token}`.

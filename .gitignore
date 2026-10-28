@@ -7,10 +7,10 @@ frontend/test-results
 frontend/playwright-report
 guest/node_modules
 # The guest bundle is built into the Go embed dir; only the committed
-# placeholder internal/guestweb/dist/index.html is tracked so the build never
+# placeholder eurydice/guestweb/dist/index.html is tracked so the build never
 # breaks when the real bundle is absent.
 guest/dist
-internal/guestweb/dist/assets/
+eurydice/guestweb/dist/assets/
 
 # OS & editor cruft
 .DS_Store

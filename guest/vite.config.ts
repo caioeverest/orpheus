@@ -4,12 +4,12 @@ import tailwindcss from "@tailwindcss/vite";
 
 // The guest bundle is served by the Go backend: the SPA shell responds at
 // /s/{token} and its hashed assets live under /guest/, embedded via go:embed
-// from internal/guestweb/dist.
+// from eurydice/guestweb/dist.
 export default defineConfig({
   base: "/guest/",
   plugins: [react(), tailwindcss()],
   build: {
-    outDir: "../internal/guestweb/dist",
+    outDir: "../eurydice/guestweb/dist",
     emptyOutDir: true,
   },
 });

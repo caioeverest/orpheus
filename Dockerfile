@@ -4,7 +4,7 @@
 # The Wails desktop app is NOT built here — it ships from the Releases page.
 #
 # Unlike sensei (distroless/static), the runtime cannot be distroless because
-# the server shells out to yt-dlp at request time (internal/tools). We bake the
+# the server shells out to yt-dlp at request time (eurydice/tools). We bake the
 # self-contained yt-dlp standalone binary into a slim Debian base and point the
 # resolver at it via ORPHEUS_YTDLP so search works immediately, with no
 # download-on-first-use from a datacenter IP.
@@ -12,8 +12,8 @@
 # ---- Stage 1: build the lean guest web app (QR target) ----
 FROM node:24-bookworm-slim AS guest-builder
 WORKDIR /app
-# vite's outDir is ../internal/guestweb/dist (relative to /app/guest), so the
-# built bundle lands at /app/internal/guestweb/dist for the Go stage to embed.
+# vite's outDir is ../eurydice/guestweb/dist (relative to /app/guest), so the
+# built bundle lands at /app/eurydice/guestweb/dist for the Go stage to embed.
 COPY guest/package.json guest/package-lock.json ./guest/
 RUN cd guest && npm ci
 COPY guest/. ./guest/
@@ -26,9 +26,9 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 # Replace the committed placeholder dist with the freshly built guest bundle
-# so go:embed (internal/guestweb) carries the real SPA.
-RUN rm -rf internal/guestweb/dist && mkdir -p internal/guestweb/dist
-COPY --from=guest-builder /app/internal/guestweb/dist/. internal/guestweb/dist/
+# so go:embed (eurydice/guestweb) carries the real SPA.
+RUN rm -rf eurydice/guestweb/dist && mkdir -p eurydice/guestweb/dist
+COPY --from=guest-builder /app/eurydice/guestweb/dist/. eurydice/guestweb/dist/
 ARG VERSION=dev
 RUN CGO_ENABLED=0 GOOS=linux go build \
       -tags server,production \
@@ -60,7 +60,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Point the tools resolver straight at the baked binary (skips the runtime
-# self-heal download path in internal/tools).
+# self-heal download path in eurydice/tools).
 ENV ORPHEUS_YTDLP=/usr/local/bin/yt-dlp \
     GIN_MODE=release
 
