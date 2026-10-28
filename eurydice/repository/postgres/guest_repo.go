@@ -64,6 +64,29 @@ func (r *GuestRepo) ListPendingItems(ctx context.Context, guestID int64) ([]doma
 	return collectQueueItems(rows)
 }
 
+func (r *GuestRepo) ListBySession(ctx context.Context, sessionID int64) ([]domain.Guest, error) {
+	rows, err := r.pool.Query(ctx,
+		`SELECT `+guestColumns+` FROM guests WHERE session_id = $1 ORDER BY id`,
+		sessionID)
+	if err != nil {
+		return nil, fmt.Errorf("list guests: %w", err)
+	}
+	defer rows.Close()
+
+	guests := make([]domain.Guest, 0)
+	for rows.Next() {
+		var g domain.Guest
+		if err := rows.Scan(&g.ID, &g.SessionID, &g.DeviceUUID, &g.Name, &g.CreatedAt); err != nil {
+			return nil, fmt.Errorf("scan guest row: %w", err)
+		}
+		guests = append(guests, g)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate guests: %w", err)
+	}
+	return guests, nil
+}
+
 func scanGuest(row pgx.Row) (domain.Guest, error) {
 	var g domain.Guest
 	if err := row.Scan(&g.ID, &g.SessionID, &g.DeviceUUID, &g.Name, &g.CreatedAt); err != nil {

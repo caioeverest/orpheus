@@ -15,6 +15,8 @@ type Session struct {
 	// Locale is the host's UI language (e.g. "en", "pt-BR") captured at session
 	// creation so the guest invite pages render in the same language.
 	Locale string
+	// OwnerID is the creating user's id; 0 for sessions predating user accounts.
+	OwnerID int64
 }
 
 func (s Session) Active() bool {

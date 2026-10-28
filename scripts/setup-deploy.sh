@@ -13,7 +13,6 @@
 # Prerequisites:
 #   - heroku CLI authenticated  (heroku auth:whoami succeeds)
 #   - gh     CLI authenticated  (gh   auth   status   succeeds)
-#   - openssl available (mints the host key)
 #   - jq     available (parses Heroku JSON outputs)
 #   - run from inside the orpheus repo checkout (the git remote tells gh
 #     which repo to configure)
@@ -110,10 +109,10 @@ section() { printf "\n%s\n" "${BOLD}─── $* ───${RESET}"; }
 
 section "preflight"
 
-for bin in heroku gh openssl jq git; do
+for bin in heroku gh jq git; do
 	command -v "$bin" >/dev/null 2>&1 || fail "missing required binary: $bin"
 done
-ok "all required binaries present (heroku, gh, openssl, jq, git)"
+ok "all required binaries present (heroku, gh, jq, git)"
 
 heroku auth:whoami >/dev/null 2>&1 || fail "heroku CLI not authenticated. run: heroku login"
 HEROKU_EMAIL=$(heroku auth:whoami)
@@ -192,27 +191,13 @@ fi
 
 section "app config"
 
-# ORPHEUS_HOST_KEY resolution (a re-run must never rotate the live host key,
-# which would lock out an active desktop host):
-#   1. caller-supplied $ORPHEUS_HOST_KEY env var (explicit override)
-#   2. existing key on the prod app, if any (the desired re-run path)
-#   3. mint a fresh 32-byte key (true first-time setup)
-HOST_KEY="${ORPHEUS_HOST_KEY:-}"
-if [[ -z "$HOST_KEY" ]]; then
-	HOST_KEY=$(heroku config:get ORPHEUS_HOST_KEY -a "$PROD_APP" 2>/dev/null || true)
-	[[ -n "$HOST_KEY" ]] && info "reusing existing ORPHEUS_HOST_KEY from ${PROD_APP}"
-fi
-if [[ -z "$HOST_KEY" ]]; then
-	HOST_KEY=$(openssl rand -hex 32)
-	info "minted a fresh ORPHEUS_HOST_KEY (first-time setup)"
-fi
-
+# No credentials are configured here: the first account is created through the
+# first-run form at /setup, which only works while the user table is empty.
 info "setting config on ${PROD_APP}…"
 heroku config:set -a "$PROD_APP" \
 	ENV=prod \
-	"ORPHEUS_HOST_KEY=$HOST_KEY" \
 	"ORPHEUS_PUBLIC_URL=$PUBLIC_URL" >/dev/null
-ok "$PROD_APP: ENV=prod, ORPHEUS_HOST_KEY (hidden), ORPHEUS_PUBLIC_URL=$PUBLIC_URL"
+ok "$PROD_APP: ENV=prod, ORPHEUS_PUBLIC_URL=$PUBLIC_URL"
 
 info "web dyno is NOT created here — it materialises on first release.
    release.yml pins it to '$DYNO_TIER' via 'heroku ps:scale web=1:$DYNO_TIER'
@@ -317,8 +302,7 @@ ${BOLD}heroku${RESET}
   dyno:        ${DYNO_TIER} (pinned by release.yml on first release)
   postgres:    ${POSTGRES_TIER} (${PROD_PG})
   monthly:     ~\$10  (1× \$5 essential-0 postgres + \$5 eco-hours pool)
-  config:      ENV=prod, ORPHEUS_HOST_KEY (hidden),
-               ORPHEUS_PUBLIC_URL=${PUBLIC_URL}
+  config:      ENV=prod, ORPHEUS_PUBLIC_URL=${PUBLIC_URL}
 
 ${BOLD}github${RESET}
   repo:        $REPO
@@ -329,6 +313,8 @@ ${BOLD}github${RESET}
   env:         production
 
 ${BOLD}next steps${RESET}
+  0. Open https://${PROD_HOSTNAME}/setup and create the first admin account
+     (this is only offered while no account exists).
   1. (if PROD_HOSTNAME is a custom domain) finish the DNS CNAME record
      printed above; wait ~45 min for ACM to issue the cert.
   2. Cut a release tag:

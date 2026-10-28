@@ -34,11 +34,3 @@ func EqualHash(token, want string) bool {
 	}
 	return subtle.ConstantTimeCompare([]byte(Hash(token)), []byte(want)) == 1
 }
-
-// EqualConst compares two secrets in constant time.
-func EqualConst(a, b string) bool {
-	if a == "" || b == "" {
-		return false
-	}
-	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
-}

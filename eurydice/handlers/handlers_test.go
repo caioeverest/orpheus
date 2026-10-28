@@ -15,16 +15,25 @@ import (
 	"github.com/caioeverest/orpheus/eurydice/config"
 	"github.com/caioeverest/orpheus/eurydice/realtime"
 	"github.com/caioeverest/orpheus/eurydice/usecase"
+	"github.com/caioeverest/orpheus/internal/domain"
 )
 
-const testHostKey = "test-host-key"
+const (
+	testUserPassword  = "host-pass-123"
+	testAdminPassword = "admin-pass-123"
+)
 
 type harness struct {
-	engine *gin.Engine
-	store  *fakeSessionStore
-	queue  *fakeQueueRepo
-	guests *fakeGuestRepo
-	hub    *realtime.Hub
+	engine      *gin.Engine
+	store       *fakeSessionStore
+	queue       *fakeQueueRepo
+	guests      *fakeGuestRepo
+	hub         *realtime.Hub
+	users       *fakeUserStore
+	manageAuth  *usecase.ManageAuth
+	manageUsers *usecase.ManageUsers
+	hostUser    domain.User
+	adminUser   domain.User
 }
 
 func newHarness(t *testing.T) *harness {
@@ -35,13 +44,24 @@ func newHarness(t *testing.T) *harness {
 	queue := newFakeQueueRepo()
 	guests := newFakeGuestRepo()
 	hub := realtime.NewHub(queue, store, zap.NewNop())
+	users := newFakeUserStore()
 
-	cfg := config.Config{HostKey: testHostKey, PublicURL: "https://orpheus.everest.codes"}
-	authz := NewAuth(cfg, store)
+	manageAuth := usecase.NewManageAuth(users.usersRepo(), users.tokensRepo())
+	manageUsers := usecase.NewManageUsers(users.usersRepo())
+
+	cfg := config.Config{PublicURL: "https://orpheus.everest.codes"}
+	authz := NewAuth(manageAuth, store, store)
 
 	router := NewRouter(
 		cfg,
 		authz,
+		manageAuth,
+		manageUsers,
+		usecase.NewGetSystemStats(fakeStatsRepo{stats: domain.SystemStats{
+			Users: 3, Admins: 1, Sessions: 5, ActiveSessions: 2, Guests: 7,
+			Songs: 11, SongsDone: 4, SessionsLast7d: 2, SongsDoneLast7d: 3,
+			AverageScore: 81.5,
+		}}),
 		usecase.NewCloudSession(store, store, store, hub),
 		usecase.NewManageQueue(queue, hub),
 		usecase.NewManageGuest(guests),
@@ -51,15 +71,27 @@ func newHarness(t *testing.T) *harness {
 		zap.NewNop(),
 	)
 
+	store.username = func(id int64) string { return users.users[id].Username }
+
 	engine := gin.New()
 	router.Register(engine)
-	return &harness{engine: engine, store: store, queue: queue, guests: guests, hub: hub}
+	return &harness{
+		engine:      engine,
+		store:       store,
+		queue:       queue,
+		guests:      guests,
+		hub:         hub,
+		users:       users,
+		manageAuth:  manageAuth,
+		manageUsers: manageUsers,
+		hostUser:    users.seed(t, "host", testUserPassword, domain.RoleUser, false),
+		adminUser:   users.seed(t, "admin", testAdminPassword, domain.RoleAdmin, false),
+	}
 }
 
 type reqOpts struct {
-	hostKey string
-	bearer  string
-	body    any
+	bearer string
+	body   any
 }
 
 func (h *harness) do(t *testing.T, method, path string, opts reqOpts) *httptest.ResponseRecorder {
@@ -75,9 +107,6 @@ func (h *harness) do(t *testing.T, method, path string, opts reqOpts) *httptest.
 		body = bytes.NewReader(nil)
 	}
 	req := httptest.NewRequest(method, path, body)
-	if opts.hostKey != "" {
-		req.Header.Set(hostKeyHeader, opts.hostKey)
-	}
 	if opts.bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+opts.bearer)
 	}
@@ -86,10 +115,20 @@ func (h *harness) do(t *testing.T, method, path string, opts reqOpts) *httptest.
 	return rec
 }
 
-// createSession bootstraps a session and returns its id + tokens.
+// login mints a bearer token for a seeded user.
+func (h *harness) login(t *testing.T, username, password string) string {
+	t.Helper()
+	_, token, err := h.manageAuth.Login(context.Background(), username, password)
+	if err != nil {
+		t.Fatalf("login %s: %v", username, err)
+	}
+	return token
+}
+
+// createSession bootstraps a session for the host user and returns its id + tokens.
 func (h *harness) createSession(t *testing.T) (int64, string, string) {
 	t.Helper()
-	rec := h.do(t, http.MethodPost, "/sessions", reqOpts{hostKey: testHostKey})
+	rec := h.do(t, http.MethodPost, "/sessions", reqOpts{bearer: h.login(t, "host", testUserPassword)})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create session: status %d body %s", rec.Code, rec.Body.String())
 	}
@@ -136,22 +175,22 @@ func (h *harness) appendItem(t *testing.T, id int64, sessionToken, device, singe
 
 func itoa(id int64) string { return strconv.FormatInt(id, 10) }
 
-func TestCreateSessionRequiresHostKey(t *testing.T) {
+func TestCreateSessionRequiresLogin(t *testing.T) {
 	h := newHarness(t)
 
 	rec := h.do(t, http.MethodPost, "/sessions", reqOpts{})
 	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("no host key: status %d, want 401", rec.Code)
+		t.Fatalf("no token: status %d, want 401", rec.Code)
 	}
 
-	rec = h.do(t, http.MethodPost, "/sessions", reqOpts{hostKey: "wrong"})
+	rec = h.do(t, http.MethodPost, "/sessions", reqOpts{bearer: "garbage"})
 	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("bad host key: status %d, want 401", rec.Code)
+		t.Fatalf("bad token: status %d, want 401", rec.Code)
 	}
 
-	rec = h.do(t, http.MethodPost, "/sessions", reqOpts{hostKey: testHostKey})
+	rec = h.do(t, http.MethodPost, "/sessions", reqOpts{bearer: h.login(t, "host", testUserPassword)})
 	if rec.Code != http.StatusCreated {
-		t.Fatalf("good host key: status %d, want 201", rec.Code)
+		t.Fatalf("user token: status %d, want 201", rec.Code)
 	}
 	var resp createSessionResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
@@ -168,6 +207,9 @@ func TestCreateSessionRequiresHostKey(t *testing.T) {
 	stored := h.store.hostHash[resp.SessionID]
 	if stored == resp.HostToken || stored == "" {
 		t.Fatalf("host token not hashed at rest: stored=%q", stored)
+	}
+	if owner := h.store.sessions[resp.SessionID].OwnerID; owner != h.hostUser.ID {
+		t.Fatalf("session owner = %d, want %d", owner, h.hostUser.ID)
 	}
 }
 
@@ -332,9 +374,9 @@ func TestSearchRequiresAuth(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("search with session token: status %d, want 200", rec.Code)
 	}
-	rec = h.do(t, http.MethodGet, "/search?q=hello", reqOpts{hostKey: testHostKey})
+	rec = h.do(t, http.MethodGet, "/search?q=hello", reqOpts{bearer: h.login(t, "host", testUserPassword)})
 	if rec.Code != http.StatusOK {
-		t.Fatalf("search with host key: status %d, want 200", rec.Code)
+		t.Fatalf("search with user token: status %d, want 200", rec.Code)
 	}
 }
 

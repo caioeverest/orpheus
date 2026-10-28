@@ -12,7 +12,7 @@ import (
 	"github.com/caioeverest/orpheus/internal/domain"
 )
 
-const sessionColumns = `id, started_at, ended_at, locale`
+const sessionColumns = `id, started_at, ended_at, locale, COALESCE(owner_id, 0)`
 
 type SessionRepo struct {
 	pool *pgxpool.Pool
@@ -35,12 +35,12 @@ func (r *SessionRepo) Create(ctx context.Context) (domain.Session, error) {
 }
 
 func (r *SessionRepo) CreateWithTokens(
-	ctx context.Context, hostTokenHash, sessionToken, locale string,
+	ctx context.Context, hostTokenHash, sessionToken, locale string, ownerID int64,
 ) (domain.Session, error) {
 	row := r.pool.QueryRow(ctx,
-		`INSERT INTO sessions (host_token_hash, session_token, locale)
-		 VALUES ($1, $2, $3) RETURNING `+sessionColumns,
-		hostTokenHash, sessionToken, locale)
+		`INSERT INTO sessions (host_token_hash, session_token, locale, owner_id)
+		 VALUES ($1, $2, $3, NULLIF($4, 0)) RETURNING `+sessionColumns,
+		hostTokenHash, sessionToken, locale, ownerID)
 	return scanSession(row)
 }
 
@@ -112,7 +112,7 @@ func (r *SessionRepo) List(ctx context.Context) ([]domain.Session, error) {
 }
 
 func (r *SessionRepo) ListSummaries(
-	ctx context.Context, after *domain.SessionCursor, limit int,
+	ctx context.Context, after *domain.SessionCursor, limit int, ownerID int64,
 ) (domain.SessionSummaryPage, error) {
 	limit = clampLimit(limit)
 
@@ -129,15 +129,18 @@ func (r *SessionRepo) ListSummaries(
 		SELECT s.id, s.started_at, s.ended_at,
 		       COUNT(DISTINCT q.id) AS song_count,
 		       COUNT(DISTINCT q.id) FILTER (WHERE q.status = 'done') AS done_count,
-		       COUNT(DISTINCT g.id) AS guest_count
+		       COUNT(DISTINCT g.id) AS guest_count,
+		       COALESCE(u.username, '') AS owner_username
 		FROM sessions s
 		LEFT JOIN queue_items q ON q.session_id = s.id
 		LEFT JOIN guests g ON g.session_id = s.id
+		LEFT JOIN users u ON u.id = s.owner_id
 		WHERE ($1::timestamptz IS NULL OR (s.started_at, s.id) < ($1, $2))
-		GROUP BY s.id
+		  AND ($4 = 0 OR s.owner_id = $4)
+		GROUP BY s.id, u.username
 		ORDER BY s.started_at DESC, s.id DESC
 		LIMIT $3`,
-		cursorAt, cursorID, limit+1)
+		cursorAt, cursorID, limit+1, ownerID)
 	if err != nil {
 		return domain.SessionSummaryPage{}, fmt.Errorf("list session summaries: %w", err)
 	}
@@ -150,7 +153,7 @@ func (r *SessionRepo) ListSummaries(
 			ended pgtype.Timestamptz
 		)
 		if err := rows.Scan(&sum.ID, &sum.StartedAt, &ended,
-			&sum.SongCount, &sum.DoneCount, &sum.GuestCount); err != nil {
+			&sum.SongCount, &sum.DoneCount, &sum.GuestCount, &sum.OwnerUsername); err != nil {
 			return domain.SessionSummaryPage{}, fmt.Errorf("scan session summary: %w", err)
 		}
 		if ended.Valid {
@@ -177,7 +180,7 @@ func scanSession(row pgx.Row) (domain.Session, error) {
 		sess  domain.Session
 		ended pgtype.Timestamptz
 	)
-	if err := row.Scan(&sess.ID, &sess.StartedAt, &ended, &sess.Locale); err != nil {
+	if err := row.Scan(&sess.ID, &sess.StartedAt, &ended, &sess.Locale, &sess.OwnerID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Session{}, domain.ErrSessionNotFound
 		}

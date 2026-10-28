@@ -17,6 +17,7 @@ interface Props {
   onOpenSessions: () => void;
   onOpenSettings: () => void;
   onShowQR?: () => void;
+  onLogout: () => void;
 }
 
 export default function SessionBar({
@@ -28,6 +29,7 @@ export default function SessionBar({
   onOpenSessions,
   onOpenSettings,
   onShowQR,
+  onLogout,
 }: Props) {
   const t = useT();
   const started = session ? new Date(session.StartedAt) : null;
@@ -70,6 +72,9 @@ export default function SessionBar({
         <Button onClick={onOpenSettings}>{t("nav.settings")}</Button>
         <Button variant="danger" onClick={onEndSession} disabled={!session}>
           {t("nav.endSession")}
+        </Button>
+        <Button variant="subtle" onClick={onLogout}>
+          {t("login.logout")}
         </Button>
       </div>
     </header>

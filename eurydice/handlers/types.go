@@ -37,6 +37,83 @@ type summaryResponse struct {
 	SongCount  int        `json:"songCount"`
 	DoneCount  int        `json:"doneCount"`
 	GuestCount int        `json:"guestCount"`
+	Owner      string     `json:"owner,omitempty"`
+}
+
+type loginRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+type userResponse struct {
+	ID                 int64     `json:"id"`
+	Username           string    `json:"username"`
+	Role               string    `json:"role"`
+	MustChangePassword bool      `json:"mustChangePassword"`
+	CreatedAt          time.Time `json:"createdAt"`
+}
+
+func toUserResponse(u domain.User) userResponse {
+	return userResponse{
+		ID:                 u.ID,
+		Username:           u.Username,
+		Role:               string(u.Role),
+		MustChangePassword: u.MustChangePassword,
+		CreatedAt:          u.CreatedAt,
+	}
+}
+
+type loginResponse struct {
+	Token string       `json:"token"`
+	User  userResponse `json:"user"`
+}
+
+type meResponse struct {
+	User userResponse `json:"user"`
+}
+
+type changePasswordRequest struct {
+	OldPassword string `json:"oldPassword"`
+	NewPassword string `json:"newPassword"`
+}
+
+type usersResponse struct {
+	Users []userResponse `json:"users"`
+}
+
+type statsResponse struct {
+	Users           int64   `json:"users"`
+	Admins          int64   `json:"admins"`
+	Sessions        int64   `json:"sessions"`
+	ActiveSessions  int64   `json:"activeSessions"`
+	Guests          int64   `json:"guests"`
+	Songs           int64   `json:"songs"`
+	SongsDone       int64   `json:"songsDone"`
+	SessionsLast7d  int64   `json:"sessionsLast7d"`
+	SongsDoneLast7d int64   `json:"songsDoneLast7d"`
+	AverageScore    float64 `json:"averageScore"`
+}
+
+type createUserRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+	Role     string `json:"role"`
+}
+
+type roleRequest struct {
+	Role string `json:"role"`
+}
+
+type tempPasswordResponse struct {
+	Password string `json:"password"`
+}
+
+type resetPasswordRequest struct {
+	NewPassword string `json:"newPassword"`
+}
+
+type forceChangeRequest struct {
+	Required bool `json:"required"`
 }
 
 type summaryPageResponse struct {
@@ -50,9 +127,23 @@ type joinGuestRequest struct {
 }
 
 type guestResponse struct {
-	ID         int64  `json:"id"`
-	Name       string `json:"name"`
-	DeviceUUID string `json:"deviceUuid"`
+	ID         int64     `json:"id"`
+	Name       string    `json:"name"`
+	DeviceUUID string    `json:"deviceUuid"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+func toGuestResponse(g domain.Guest) guestResponse {
+	return guestResponse{
+		ID:         g.ID,
+		Name:       g.Name,
+		DeviceUUID: g.DeviceUUID,
+		CreatedAt:  g.CreatedAt,
+	}
+}
+
+type guestListResponse struct {
+	Guests []guestResponse `json:"guests"`
 }
 
 type addQueueRequest struct {

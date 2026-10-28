@@ -24,7 +24,6 @@ export type { QueueItem, RawQueueItem };
 // persists in localStorage. To permanently repoint a release, edit the constant.
 const BAKED_API_URL = "https://orpheus.everest.codes";
 const LOCAL_API_URL = "http://localhost:8080";
-const BAKED_HOST_KEY = "dev-host-key";
 const DEV_BACKEND_KEY = "orpheus.devBackend";
 
 export const IS_DEV: boolean = import.meta.env.DEV;
@@ -59,9 +58,6 @@ function resolveBaseURL(): string {
 
 export const API_BASE_URL: string = resolveBaseURL().replace(/\/$/, "");
 
-const HOST_KEY: string =
-  BAKED_HOST_KEY || import.meta.env.VITE_ORPHEUS_HOST_KEY || "";
-
 // ---- shared models (mirror the backend camelCase JSON) ----
 
 export interface Session {
@@ -79,6 +75,78 @@ export interface SessionSummary {
   Songs: number;
   TopSinger: string;
   TopScore: number;
+  Owner: string;
+}
+
+// ---- login identity ----
+
+export interface AuthUser {
+  ID: number;
+  Username: string;
+  Role: "user" | "admin";
+  MustChangePassword: boolean;
+}
+
+interface Auth {
+  token: string;
+  user: AuthUser;
+}
+
+// The login token is persisted so a desktop restart keeps the user signed in.
+const AUTH_STORE = "orpheus.auth";
+
+function loadAuth(): Auth | null {
+  try {
+    const raw = localStorage.getItem(AUTH_STORE);
+    return raw ? (JSON.parse(raw) as Auth) : null;
+  } catch {
+    return null;
+  }
+}
+
+let auth: Auth | null = loadAuth();
+
+export function getAuth(): Auth | null {
+  return auth;
+}
+
+export function setAuth(next: Auth | null): void {
+  auth = next;
+  try {
+    if (next) localStorage.setItem(AUTH_STORE, JSON.stringify(next));
+    else localStorage.removeItem(AUTH_STORE);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export function clearAuth(): void {
+  setAuth(null);
+}
+
+interface RawUser {
+  id: number;
+  username: string;
+  role: "user" | "admin";
+  mustChangePassword: boolean;
+}
+
+function mapUser(raw: RawUser): AuthUser {
+  return {
+    ID: raw.id,
+    Username: raw.username,
+    Role: raw.role,
+    MustChangePassword: raw.mustChangePassword,
+  };
+}
+
+// ApiError carries the HTTP status so callers can react to 401/403.
+export class ApiError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
 }
 
 export interface VideoCandidate {
@@ -221,19 +289,24 @@ export function sseURL(sessionID: number, token: string): string {
 
 // ---- fetch helpers ----
 
+// `auth: true` sends the login token; `bearer` overrides both for a one-off
+// host-token call. Without either, the active session's host token is used.
 async function request<T>(
   path: string,
-  init: RequestInit & { hostKey?: boolean } = {},
+  init: RequestInit & { auth?: boolean; bearer?: string } = {},
 ): Promise<T> {
   const headers = new Headers(init.headers);
-  if (init.hostKey) headers.set("X-Orpheus-Host-Key", HOST_KEY);
-  if (creds?.hostToken)
-    headers.set("Authorization", `Bearer ${creds.hostToken}`);
+  const bearer = init.bearer ?? (init.auth ? auth?.token : creds?.hostToken);
+  if (bearer) headers.set("Authorization", `Bearer ${bearer}`);
   if (init.body) headers.set("Content-Type", "application/json");
 
   const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
   if (!res.ok) {
-    throw new Error(`${init.method ?? "GET"} ${path} failed: ${res.status}`);
+    if (res.status === 401 && init.auth) clearAuth();
+    throw new ApiError(
+      `${init.method ?? "GET"} ${path} failed: ${res.status}`,
+      res.status,
+    );
   }
   if (res.status === 204) return undefined as T;
   const text = await res.text();
@@ -320,7 +393,7 @@ export const App = {
     // 3. No open session for this device: create a new one.
     const fresh = await request<HostSession>("/sessions", {
       method: "POST",
-      hostKey: true,
+      auth: true,
       body: JSON.stringify({ locale: getStoredSettings().Locale }),
     });
     setCreds(fresh);
@@ -334,12 +407,12 @@ export const App = {
     return getSession(held.sessionId);
   },
   EndSession: async (id: number): Promise<Session> => {
-    // hostKey lets the desktop close any session, including old ones whose host
-    // token it no longer holds.
+    // The login token closes any session the user owns (or any session, for an
+    // admin).
     const sess = mapSession(
       await request<RawSession>(`/sessions/${id}/end`, {
         method: "POST",
-        hostKey: true,
+        auth: true,
       }),
     );
     if (creds?.sessionId === id) {
@@ -350,7 +423,7 @@ export const App = {
   },
   ListSessions: async (): Promise<SessionSummary[]> => {
     const page = await request<{ sessions: RawSessionSummary[] }>("/sessions", {
-      hostKey: true,
+      auth: true,
     });
     return (page.sessions ?? []).map(mapSummary);
   },
@@ -428,9 +501,53 @@ export const App = {
   Search: async (query: string, limit: number): Promise<SearchResult[]> => {
     const body = await request<{ results: RawSearchResult[] }>(
       `/search?q=${encodeURIComponent(query)}&limit=${limit}`,
-      { hostKey: true },
+      { auth: true },
     );
     return (body.results ?? []).map(mapSearchResult);
+  },
+
+  // ---- auth ----
+  Login: async (username: string, password: string): Promise<AuthUser> => {
+    const res = await request<{ token: string; user: RawUser }>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    });
+    const user = mapUser(res.user);
+    setAuth({ token: res.token, user });
+    return user;
+  },
+  Logout: async (): Promise<void> => {
+    try {
+      await request<void>("/auth/logout", { method: "POST", auth: true });
+    } finally {
+      setAuth(null);
+    }
+  },
+  // Me returns the current user, or null when no token is stored. A rejected
+  // token clears the stored auth and also returns null.
+  Me: async (): Promise<AuthUser | null> => {
+    if (!auth?.token) return null;
+    try {
+      const res = await request<{ user: RawUser }>("/auth/me", { auth: true });
+      const user = mapUser(res.user);
+      setAuth({ token: auth.token, user });
+      return user;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return null;
+      throw e;
+    }
+  },
+  ChangePassword: async (
+    oldPassword: string,
+    newPassword: string,
+  ): Promise<void> => {
+    await request<void>("/auth/change-password", {
+      method: "POST",
+      auth: true,
+      body: JSON.stringify({ oldPassword, newPassword }),
+    });
+    if (auth)
+      setAuth({ ...auth, user: { ...auth.user, MustChangePassword: false } });
   },
 };
 
@@ -456,6 +573,7 @@ interface RawSessionSummary {
   endedAt?: string | null;
   active: boolean;
   songCount: number;
+  owner?: string;
 }
 
 interface RawLeaderboardEntry {
@@ -474,6 +592,7 @@ function mapSummary(raw: RawSessionSummary): SessionSummary {
     Songs: raw.songCount,
     TopSinger: "",
     TopScore: 0,
+    Owner: raw.owner ?? "",
   };
 }
 

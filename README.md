@@ -3,7 +3,7 @@
 Orpheus turns any laptop (plus an optional second screen) into a full karaoke
 party machine. Search for songs on YouTube, line them up with each singer's
 name, throw the lyrics up on the big screen, and give everyone a score at the
-end. No accounts, no subscriptions, no fuss.
+end. No subscriptions, no fuss.
 
 It works great on a single laptop, and it really shines on a **two‑screen
 setup**: you run the show from your laptop while the audience watches the video
@@ -56,6 +56,9 @@ file for your computer.
 
 - **You need an internet connection.** Songs stream from YouTube, so Orpheus
   needs to be online.
+- **You sign in.** Orpheus opens on a sign‑in screen; the person running your
+  party server creates the accounts (and can hand you a temporary password you
+  change on first use).
 - **It sets itself up automatically.** The first time you search, Orpheus quietly
   downloads a small helper tool it needs — you don't have to install anything.
 - **Use headphones or a separate speaker** if you turn on "hear my microphone"
@@ -65,7 +68,8 @@ file for your computer.
 
 ## ▶️ How to use it
 
-1. **Open Orpheus.** A new session starts automatically.
+1. **Sign in and open Orpheus.** After signing in, a new session starts
+   automatically.
 2. **Search & add songs.** Type a song in the search box, find a karaoke
    version, type the singer's name, and hit **Add**. Repeat for everyone.
 3. **Reorder if needed.** Use the ↑ / ↓ buttons in the queue; remove with ✕.
@@ -86,8 +90,9 @@ connected.
 
 ### Sessions
 
-Each time you open Orpheus, it starts a fresh session with its own scoreboard.
-Open **Sessions** to see past nights and **Restart** one to play it again.
+Each time you sign in, Orpheus starts a fresh session with its own scoreboard.
+Open **Sessions** to see your past nights and **Restart** one to play it again.
+Admins see every session, with an owner column, and can end anyone's.
 
 ---
 
@@ -198,9 +203,26 @@ Let's Encrypt to issue the cert (`heroku certs:auto -a orpheus`).
 |:--|:--|
 | `PORT` | injected by Heroku |
 | `DATABASE_URL` | the `essential-0` Postgres add‑on |
-| `ORPHEUS_HOST_KEY` | minted by `setup-deploy.sh` (desktop host auth) |
+| *(no credentials)* | the first admin is created once, through `/setup` |
 | `ORPHEUS_PUBLIC_URL` | `https://orpheus.everest.codes` (encoded into every QR) |
 | `ENV` | `prod` |
+
+### First admin & Hades (the admin panel)
+
+A fresh deployment has **no accounts**. Open `https://<your-host>/setup` and
+create the first one — that account is the administrator. The form is only
+offered while the user table is empty; afterwards `/setup` redirects to `/admin`.
+
+The admin console is **Hades**, at `https://<your-host>/admin`. Sign in and you
+get three tabs:
+
+- **Dashboard** — users (and how many are admins), sessions (total and active),
+  guests, songs queued and sung, average score, and the last seven days.
+- **Users** — create accounts, change roles, generate a temporary password
+  (shown once), reset a password, force a password change.
+- **Sessions** — every session with its owner, song and guest counts, and an
+  **Open** button that shows that session's live queue and scoreboard (the view
+  refreshes itself every few seconds). Admins can end any session.
 
 ### Cutting a release
 

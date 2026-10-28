@@ -8,8 +8,7 @@ import (
 func clearEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{
-		"ENV", "PORT", "DATABASE_URL", "ORPHEUS_HOST_KEY",
-		"ORPHEUS_PUBLIC_URL",
+		"ENV", "PORT", "DATABASE_URL", "ORPHEUS_PUBLIC_URL",
 	} {
 		if err := os.Unsetenv(k); err != nil {
 			t.Fatalf("unset %s: %v", k, err)
@@ -56,7 +55,6 @@ func TestLoad(t *testing.T) {
 			env: map[string]string{
 				"PORT":               "9090",
 				"DATABASE_URL":       "postgres://u:p@h:5432/db",
-				"ORPHEUS_HOST_KEY":   "secret-host-key",
 				"ORPHEUS_PUBLIC_URL": "https://example.test/",
 			},
 			check: func(t *testing.T, c Config) {
@@ -65,9 +63,6 @@ func TestLoad(t *testing.T) {
 				}
 				if c.DatabaseURL != "postgres://u:p@h:5432/db" {
 					t.Errorf("DatabaseURL = %q", c.DatabaseURL)
-				}
-				if c.HostKey != "secret-host-key" {
-					t.Errorf("HostKey = %q", c.HostKey)
 				}
 				if c.PublicURL != "https://example.test" {
 					t.Errorf("PublicURL = %q, want trailing slash trimmed", c.PublicURL)

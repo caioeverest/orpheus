@@ -27,6 +27,8 @@ type GuestRepository interface {
 	// when the device has not joined the session.
 	Resolve(ctx context.Context, sessionID int64, deviceUUID string) (Guest, error)
 	ListPendingItems(ctx context.Context, guestID int64) ([]QueueItem, error)
+	// ListBySession returns every guest who joined the session, oldest first.
+	ListBySession(ctx context.Context, sessionID int64) ([]Guest, error)
 }
 
 // SessionSummary is a session row with rollup counts for the host's session
@@ -36,6 +38,8 @@ type SessionSummary struct {
 	SongCount  int
 	DoneCount  int
 	GuestCount int
+	// OwnerUsername is the owning user's name, empty for unowned sessions.
+	OwnerUsername string
 }
 
 // SessionCursor is the keyset position for paging session summaries by
@@ -54,16 +58,17 @@ type SessionSummaryPage struct {
 
 type SessionSummaryRepository interface {
 	// ListSummaries returns up to limit summaries after the given cursor,
-	// newest first, using keyset pagination (never OFFSET).
-	ListSummaries(ctx context.Context, after *SessionCursor, limit int) (SessionSummaryPage, error)
+	// newest first, using keyset pagination (never OFFSET). A non-zero ownerID
+	// scopes the page to that owner; zero returns every owner's sessions.
+	ListSummaries(ctx context.Context, after *SessionCursor, limit int, ownerID int64) (SessionSummaryPage, error)
 }
 
 // CloudSessionRepository carries the token-aware session operations the cloud
 // server needs but the local desktop store does not.
 type CloudSessionRepository interface {
 	// CreateWithTokens persists a new session with a hashed host token and an
-	// opaque (lookup-key) session token.
-	CreateWithTokens(ctx context.Context, hostTokenHash, sessionToken, locale string) (Session, error)
+	// opaque (lookup-key) session token, owned by ownerID (0 = unowned).
+	CreateWithTokens(ctx context.Context, hostTokenHash, sessionToken, locale string, ownerID int64) (Session, error)
 	// GetBySessionToken resolves a session from its opaque session token.
 	GetBySessionToken(ctx context.Context, sessionToken string) (Session, error)
 	// HostTokenHash returns the stored host token hash for a session.

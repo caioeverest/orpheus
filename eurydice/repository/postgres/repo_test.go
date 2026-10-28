@@ -34,7 +34,7 @@ func newTestPool(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("migrate up: %v", err)
 	}
 	if _, err := pool.Exec(ctx,
-		`TRUNCATE queue_items, guests, sessions RESTART IDENTITY CASCADE`); err != nil {
+		`TRUNCATE queue_items, guests, sessions, auth_tokens, users RESTART IDENTITY CASCADE`); err != nil {
 		pool.Close()
 		t.Fatalf("truncate: %v", err)
 	}
@@ -227,6 +227,106 @@ func TestGuestUpsertAndPendingItems(t *testing.T) {
 	}
 }
 
+func TestGuestListBySession(t *testing.T) {
+	ctx := context.Background()
+	pool := newTestPool(t)
+	sessions := NewSessionRepo(pool)
+	guests := NewGuestRepo(pool)
+
+	sess, err := sessions.Create(ctx)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	other, err := sessions.Create(ctx)
+	if err != nil {
+		t.Fatalf("create other session: %v", err)
+	}
+
+	if _, err := guests.Upsert(ctx, sess.ID, "device-1", "Ana"); err != nil {
+		t.Fatalf("upsert first: %v", err)
+	}
+	if _, err := guests.Upsert(ctx, sess.ID, "device-2", "Bob"); err != nil {
+		t.Fatalf("upsert second: %v", err)
+	}
+	if _, err := guests.Upsert(ctx, sess.ID, "device-1", "Ana Maria"); err != nil {
+		t.Fatalf("rename first: %v", err)
+	}
+	if _, err := guests.Upsert(ctx, other.ID, "device-3", "Cleo"); err != nil {
+		t.Fatalf("upsert other session: %v", err)
+	}
+
+	list, err := guests.ListBySession(ctx, sess.ID)
+	if err != nil {
+		t.Fatalf("list by session: %v", err)
+	}
+	if len(list) != 2 || list[0].Name != "Ana Maria" || list[1].Name != "Bob" {
+		t.Fatalf("guests = %+v, want [Ana Maria, Bob]", list)
+	}
+}
+
+// seedPlayedSession creates one admin-owned session with a single scored,
+// finished song and one guest.
+func seedPlayedSession(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	ctx := context.Background()
+	owner, err := NewUserRepo(pool).Create(ctx, domain.User{
+		Username: "everest", PasswordHash: "x", Role: domain.RoleAdmin,
+	})
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	sess, err := NewSessionRepo(pool).CreateWithTokens(ctx, "host-hash", "session-token", "en", owner.ID)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	queue := NewQueueRepo(pool)
+	item, err := queue.Add(ctx, domain.QueueItem{SessionID: sess.ID, VideoID: "v1", SingerName: "Ana"})
+	if err != nil {
+		t.Fatalf("add item: %v", err)
+	}
+	if err := queue.SetScore(ctx, item.ID, 90); err != nil {
+		t.Fatalf("score: %v", err)
+	}
+	if err := queue.SetStatus(ctx, item.ID, domain.StatusDone); err != nil {
+		t.Fatalf("done: %v", err)
+	}
+	if _, err := NewGuestRepo(pool).Upsert(ctx, sess.ID, "device-1", "Ana"); err != nil {
+		t.Fatalf("guest: %v", err)
+	}
+}
+
+func TestSystemStatsAggregates(t *testing.T) {
+	pool := newTestPool(t)
+	seedPlayedSession(t, pool)
+
+	got, err := NewStatsRepo(pool).Stats(context.Background())
+	if err != nil {
+		t.Fatalf("stats: %v", err)
+	}
+	want := domain.SystemStats{
+		Users: 1, Admins: 1,
+		Sessions: 1, ActiveSessions: 1,
+		Guests: 1, Songs: 1, SongsDone: 1,
+		SessionsLast7d: 1, SongsDoneLast7d: 1,
+		AverageScore: 90,
+	}
+	if got != want {
+		t.Fatalf("stats = %+v, want %+v", got, want)
+	}
+}
+
+func TestSystemStatsOnEmptyDatabase(t *testing.T) {
+	pool := newTestPool(t)
+
+	got, err := NewStatsRepo(pool).Stats(context.Background())
+	if err != nil {
+		t.Fatalf("stats: %v", err)
+	}
+	if got != (domain.SystemStats{}) {
+		t.Fatalf("empty database stats = %+v, want zeroes", got)
+	}
+}
+
 func TestListSummariesCursorPagination(t *testing.T) {
 	ctx := context.Background()
 	pool := newTestPool(t)
@@ -249,7 +349,7 @@ func TestListSummariesCursorPagination(t *testing.T) {
 		}
 	}
 
-	first, err := sessions.ListSummaries(ctx, nil, 2)
+	first, err := sessions.ListSummaries(ctx, nil, 2, 0)
 	if err != nil {
 		t.Fatalf("page 1: %v", err)
 	}
@@ -269,7 +369,7 @@ func TestListSummariesCursorPagination(t *testing.T) {
 		if page.Next == nil {
 			break
 		}
-		page, err = sessions.ListSummaries(ctx, page.Next, 2)
+		page, err = sessions.ListSummaries(ctx, page.Next, 2, 0)
 		if err != nil {
 			t.Fatalf("next page: %v", err)
 		}

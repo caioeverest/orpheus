@@ -5,6 +5,7 @@ package app
 import (
 	"go.uber.org/fx"
 
+	"github.com/caioeverest/orpheus/eurydice/adminweb"
 	"github.com/caioeverest/orpheus/eurydice/config"
 	"github.com/caioeverest/orpheus/eurydice/db"
 	"github.com/caioeverest/orpheus/eurydice/guestweb"
@@ -34,4 +35,5 @@ var Module = fx.Options(
 	httpserver.Module,
 	handlers.Module,
 	guestweb.Module,
+	adminweb.Module,
 )

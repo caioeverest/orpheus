@@ -17,10 +17,16 @@ func statusFor(err error) int {
 	switch {
 	case errors.Is(err, domain.ErrSessionNotFound),
 		errors.Is(err, domain.ErrQueueItemNotFound),
-		errors.Is(err, domain.ErrGuestNotFound):
+		errors.Is(err, domain.ErrGuestNotFound),
+		errors.Is(err, domain.ErrUserNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, domain.ErrPermissionDenied):
+	case errors.Is(err, domain.ErrPermissionDenied),
+		errors.Is(err, domain.ErrForbidden):
 		return http.StatusForbidden
+	case errors.Is(err, domain.ErrInvalidCredentials):
+		return http.StatusUnauthorized
+	case errors.Is(err, domain.ErrUsernameTaken):
+		return http.StatusConflict
 	case errors.Is(err, domain.ErrInvalidState):
 		return http.StatusConflict
 	case errors.Is(err, domain.ErrValidation):

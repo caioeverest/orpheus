@@ -3,8 +3,7 @@ name: orpheus
 # Full local stack: Postgres + the cloud server (which embeds and serves the
 # guest web app at /s/{token} plus the REST/SSE API). The Wails desktop app is
 # native and not containerised — point it at this stack with
-# VITE_ORPHEUS_API_URL=http://localhost:8080 and
-# VITE_ORPHEUS_HOST_KEY=dev-host-key.
+# VITE_ORPHEUS_API_URL=http://localhost:8080.
 #
 #   mise run stack:up      # build + start the whole stack (detached)
 #   mise run stack:logs    # follow the server logs
@@ -55,7 +54,6 @@ services:
     environment:
       <<: *server-env
       PORT: "8080"
-      ORPHEUS_HOST_KEY: dev-host-key
       # Override via a gitignored .env (ORPHEUS_PUBLIC_URL=http://<lan-ip>:8080)
       # so the QR resolves on phones across the LAN; defaults to localhost.
       ORPHEUS_PUBLIC_URL: ${ORPHEUS_PUBLIC_URL:-http://localhost:8080}

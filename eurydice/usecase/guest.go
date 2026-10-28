@@ -26,6 +26,11 @@ func (m *ManageGuest) Join(
 	return m.guests.Upsert(ctx, sessionID, deviceUUID, name)
 }
 
+// List returns every guest who joined the session, oldest first.
+func (m *ManageGuest) List(ctx context.Context, sessionID int64) ([]domain.Guest, error) {
+	return m.guests.ListBySession(ctx, sessionID)
+}
+
 // Resolve looks up the guest behind a device UUID for an existing session.
 func (m *ManageGuest) Resolve(
 	ctx context.Context, sessionID int64, deviceUUID string,

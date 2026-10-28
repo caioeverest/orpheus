@@ -12,6 +12,9 @@ import (
 type Router struct {
 	cfg         config.Config
 	auth        *Auth
+	authz       *usecase.ManageAuth
+	users       *usecase.ManageUsers
+	stats       *usecase.GetSystemStats
 	sessions    *usecase.CloudSession
 	queue       *usecase.ManageQueue
 	guests      *usecase.ManageGuest
@@ -23,7 +26,10 @@ type Router struct {
 
 func NewRouter(
 	cfg config.Config,
-	authz *Auth,
+	auth *Auth,
+	authz *usecase.ManageAuth,
+	users *usecase.ManageUsers,
+	stats *usecase.GetSystemStats,
 	sessions *usecase.CloudSession,
 	queue *usecase.ManageQueue,
 	guests *usecase.ManageGuest,
@@ -34,7 +40,10 @@ func NewRouter(
 ) *Router {
 	return &Router{
 		cfg:         cfg,
-		auth:        authz,
+		auth:        auth,
+		authz:       authz,
+		users:       users,
+		stats:       stats,
 		sessions:    sessions,
 		queue:       queue,
 		guests:      guests,
@@ -46,10 +55,26 @@ func NewRouter(
 }
 
 func (r *Router) Register(engine *gin.Engine) {
-	engine.GET("/search", r.auth.RequireSearchAccess(), r.searchSongs)
+	engine.GET("/search", r.auth.RequireUserOrSessionToken(), r.searchSongs)
 
-	engine.POST("/sessions", r.auth.RequireHostKey(), r.createSession)
-	engine.GET("/sessions", r.auth.RequireHostKey(), r.listSessions)
+	engine.POST("/auth/login", r.login)
+	engine.POST("/auth/logout", r.auth.RequireUser(), r.logout)
+	engine.GET("/auth/me", r.auth.RequireUser(), r.me)
+	engine.POST("/auth/change-password", r.auth.RequireUser(), r.changePassword)
+
+	engine.POST("/sessions", r.auth.RequireUser(), r.createSession)
+	engine.GET("/sessions", r.auth.RequireUser(), r.listSessions)
+
+	admin := engine.Group("/admin/api", r.auth.RequireAdmin())
+	{
+		admin.GET("/stats", r.adminStats)
+		admin.GET("/users", r.adminListUsers)
+		admin.POST("/users", r.adminCreateUser)
+		admin.PATCH("/users/:id/role", r.adminSetRole)
+		admin.POST("/users/:id/temp-password", r.adminTempPassword)
+		admin.POST("/users/:id/reset-password", r.adminResetPassword)
+		admin.POST("/users/:id/force-change", r.adminForceChange)
+	}
 
 	s := engine.Group("/sessions/:id")
 	{
@@ -57,6 +82,7 @@ func (r *Router) Register(engine *gin.Engine) {
 		s.GET("/events", r.auth.RequireSessionAccess(), r.streamEvents)
 		s.POST("/end", r.auth.RequireHostControl(), r.endSession)
 
+		s.GET("/guests", r.auth.RequireSessionAccess(), r.listGuests)
 		s.POST("/guests", r.auth.RequireSessionAccess(), r.joinGuest)
 
 		s.GET("/queue", r.auth.RequireSessionAccess(), r.listQueue)

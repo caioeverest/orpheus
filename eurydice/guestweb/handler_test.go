@@ -20,7 +20,7 @@ type fakeRepo struct {
 	locale string
 }
 
-func (f fakeRepo) CreateWithTokens(context.Context, string, string, string) (domain.Session, error) {
+func (f fakeRepo) CreateWithTokens(context.Context, string, string, string, int64) (domain.Session, error) {
 	return domain.Session{}, nil
 }
 

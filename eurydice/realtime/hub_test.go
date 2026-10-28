@@ -215,6 +215,10 @@ func (f *fakeGuests) ListPendingItems(context.Context, int64) ([]domain.QueueIte
 	return nil, nil
 }
 
+func (f *fakeGuests) ListBySession(context.Context, int64) ([]domain.Guest, error) {
+	return nil, nil
+}
+
 type fakeSessions struct{ session domain.Session }
 
 func (f *fakeSessions) Create(context.Context) (domain.Session, error) { return f.session, nil }

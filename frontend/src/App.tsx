@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import {
   activeCreds,
   AddInput,
+  ApiError,
   App,
   resultArtist,
   resultArtwork,
   resultTitle,
+  type AuthUser,
   type LeaderboardEntry,
   type QueueItem,
   type SearchResult,
@@ -13,6 +15,7 @@ import {
   type Settings,
 } from "./lib/api";
 import { useSessionEvents } from "./lib/useSessionEvents";
+import LoginScreen from "./components/LoginScreen";
 import SessionQR from "./components/SessionQR";
 import { I18nProvider, normalizeLocale, translate } from "./lib/i18n";
 import SessionBar from "./components/SessionBar";
@@ -29,6 +32,8 @@ type View = "manage" | "play";
 type DisplayMode = "single" | "dual";
 
 function AppView() {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -50,8 +55,20 @@ function AppView() {
       setQRURL(activeCreds()?.qrUrl ?? "");
       setQueue(await App.QueueList(s.ID));
     } catch (e) {
+      // A rejected login token drops back to the sign-in screen.
+      if (e instanceof ApiError && e.status === 401) {
+        setUser(null);
+        setSession(null);
+        return;
+      }
       console.error(e);
     }
+  }, []);
+
+  const handleLogout = useCallback(async () => {
+    await App.Logout().catch(() => {});
+    setUser(null);
+    setSession(null);
   }, []);
 
   // Settings live in localStorage and must not depend on the cloud session, so
@@ -63,9 +80,18 @@ function AppView() {
     App.ApplyStoredIcon().catch(() => {});
   }, []);
 
+  // Restore a persisted login before showing anything else.
   useEffect(() => {
+    App.Me()
+      .then(setUser)
+      .catch((e) => console.error(e))
+      .finally(() => setAuthChecked(true));
+  }, []);
+
+  useEffect(() => {
+    if (!user || user.MustChangePassword) return;
     refresh();
-  }, [refresh]);
+  }, [refresh, user]);
 
   useSessionEvents(session?.ID ?? null, setQueue);
 
@@ -155,6 +181,22 @@ function AppView() {
 
   const locale = normalizeLocale(settings?.Locale);
 
+  if (!authChecked) {
+    return (
+      <I18nProvider locale={locale}>
+        <div className="flex h-full items-center justify-center" />
+      </I18nProvider>
+    );
+  }
+
+  if (!user || user.MustChangePassword) {
+    return (
+      <I18nProvider locale={locale}>
+        <LoginScreen user={user} onLoggedIn={setUser} />
+      </I18nProvider>
+    );
+  }
+
   return (
     <I18nProvider locale={locale}>
       <div className="flex h-full flex-col">
@@ -169,6 +211,7 @@ function AppView() {
           onOpenSessions={() => setShowSessions(true)}
           onOpenSettings={() => setShowSettings(true)}
           onShowQR={qrURL ? () => setShowQR(true) : undefined}
+          onLogout={handleLogout}
         />
 
         {dualUnavailable && (

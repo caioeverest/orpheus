@@ -11,7 +11,7 @@ import (
 func (r *Router) createSession(c *gin.Context) {
 	var req createSessionRequest
 	_ = c.ShouldBindJSON(&req)
-	creds, err := r.sessions.Create(c.Request.Context(), req.Locale)
+	creds, err := r.sessions.Create(c.Request.Context(), req.Locale, userOf(c).ID)
 	if err != nil {
 		r.fail(c, err)
 		return
@@ -53,7 +53,13 @@ func (r *Router) listSessions(c *gin.Context) {
 		after = &cur
 	}
 
-	page, err := r.sessions.ListSummaries(c.Request.Context(), after, queryLimit(c))
+	actor := userOf(c)
+	var ownerID int64
+	if actor.Role != domain.RoleAdmin {
+		ownerID = actor.ID
+	}
+
+	page, err := r.sessions.ListSummaries(c.Request.Context(), after, queryLimit(c), ownerID)
 	if err != nil {
 		r.fail(c, err)
 		return
@@ -69,6 +75,7 @@ func (r *Router) listSessions(c *gin.Context) {
 			SongCount:  s.SongCount,
 			DoneCount:  s.DoneCount,
 			GuestCount: s.GuestCount,
+			Owner:      s.OwnerUsername,
 		})
 	}
 	if page.Next != nil {

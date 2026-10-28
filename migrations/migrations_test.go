@@ -99,10 +99,12 @@ func resetSchema(ctx context.Context, t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	stmts := []string{
 		`DROP TABLE IF EXISTS push_subscriptions`,
+		`DROP TABLE IF EXISTS auth_tokens`,
 		`DROP TABLE IF EXISTS queue_items`,
 		`DROP TABLE IF EXISTS guests`,
 		`DROP TABLE IF EXISTS settings`,
 		`DROP TABLE IF EXISTS sessions`,
+		`DROP TABLE IF EXISTS users`,
 		`DROP TABLE IF EXISTS schema_migrations`,
 	}
 	for _, s := range stmts {

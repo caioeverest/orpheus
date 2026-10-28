@@ -32,7 +32,7 @@ func NewCloudSession(
 	return &CloudSession{repo: repo, sessions: sessions, summaries: summaries, notifier: notifier}
 }
 
-func (c *CloudSession) Create(ctx context.Context, locale string) (SessionCredentials, error) {
+func (c *CloudSession) Create(ctx context.Context, locale string, ownerID int64) (SessionCredentials, error) {
 	hostToken, err := auth.NewToken()
 	if err != nil {
 		return SessionCredentials{}, err
@@ -42,7 +42,7 @@ func (c *CloudSession) Create(ctx context.Context, locale string) (SessionCreden
 		return SessionCredentials{}, err
 	}
 
-	sess, err := c.repo.CreateWithTokens(ctx, auth.Hash(hostToken), sessionToken, normalizeLocale(locale))
+	sess, err := c.repo.CreateWithTokens(ctx, auth.Hash(hostToken), sessionToken, normalizeLocale(locale), ownerID)
 	if err != nil {
 		return SessionCredentials{}, fmt.Errorf("creating session: %w", err)
 	}
@@ -72,7 +72,7 @@ func (c *CloudSession) End(ctx context.Context, id int64) (domain.Session, error
 }
 
 func (c *CloudSession) ListSummaries(
-	ctx context.Context, after *domain.SessionCursor, limit int,
+	ctx context.Context, after *domain.SessionCursor, limit int, ownerID int64,
 ) (domain.SessionSummaryPage, error) {
-	return c.summaries.ListSummaries(ctx, after, limit)
+	return c.summaries.ListSummaries(ctx, after, limit, ownerID)
 }

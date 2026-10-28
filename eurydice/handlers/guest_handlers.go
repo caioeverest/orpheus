@@ -17,9 +17,18 @@ func (r *Router) joinGuest(c *gin.Context) {
 		r.fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, guestResponse{
-		ID:         guest.ID,
-		Name:       guest.Name,
-		DeviceUUID: guest.DeviceUUID,
-	})
+	c.JSON(http.StatusOK, toGuestResponse(guest))
+}
+
+func (r *Router) listGuests(c *gin.Context) {
+	guests, err := r.guests.List(c.Request.Context(), sessionIDOf(c))
+	if err != nil {
+		r.fail(c, err)
+		return
+	}
+	out := guestListResponse{Guests: make([]guestResponse, 0, len(guests))}
+	for _, g := range guests {
+		out.Guests = append(out.Guests, toGuestResponse(g))
+	}
+	c.JSON(http.StatusOK, out)
 }
