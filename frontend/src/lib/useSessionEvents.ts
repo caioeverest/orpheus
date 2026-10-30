@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { activeCreds, sseURL, type QueueItem } from "./api";
+import { accessToken, sseURL, type QueueItem } from "./api";
 import {
   applyServerEvent,
   initialSessionState,
@@ -29,8 +29,7 @@ export function useSessionEvents(
 
   useEffect(() => {
     if (!sessionID) return;
-    const creds = activeCreds();
-    const token = creds?.hostToken || creds?.sessionToken;
+    const token = accessToken();
     if (!token) return;
 
     let source: EventSource | null = null;

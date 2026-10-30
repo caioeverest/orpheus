@@ -153,6 +153,10 @@ type addQueueRequest struct {
 	ArtworkURL string `json:"artworkUrl"`
 	SingerName string `json:"singerName"`
 	DeviceUUID string `json:"deviceUuid"`
+	// GuestID lets the host attribute the song to a joined guest.
+	GuestID *int64 `json:"guestId,omitempty"`
+	// CompanionGuestIDs are the other guests sharing the song, in order.
+	CompanionGuestIDs []int64 `json:"companionGuestIds,omitempty"`
 }
 
 type renameRequest struct {
@@ -169,32 +173,34 @@ type scoreRequest struct {
 }
 
 type queueItemResponse struct {
-	ID         int64  `json:"id"`
-	SessionID  int64  `json:"sessionId"`
-	GuestID    *int64 `json:"guestId,omitempty"`
-	Position   int    `json:"position"`
-	VideoID    string `json:"videoId"`
-	Title      string `json:"title"`
-	Artist     string `json:"artist"`
-	ArtworkURL string `json:"artworkUrl"`
-	SingerName string `json:"singerName"`
-	Status     string `json:"status"`
-	Score      *int   `json:"score,omitempty"`
+	ID                int64   `json:"id"`
+	SessionID         int64   `json:"sessionId"`
+	GuestID           *int64  `json:"guestId,omitempty"`
+	CompanionGuestIDs []int64 `json:"companionGuestIds,omitempty"`
+	Position          int     `json:"position"`
+	VideoID           string  `json:"videoId"`
+	Title             string  `json:"title"`
+	Artist            string  `json:"artist"`
+	ArtworkURL        string  `json:"artworkUrl"`
+	SingerName        string  `json:"singerName"`
+	Status            string  `json:"status"`
+	Score             *int    `json:"score,omitempty"`
 }
 
 func toQueueItemResponse(it domain.QueueItem) queueItemResponse {
 	return queueItemResponse{
-		ID:         it.ID,
-		SessionID:  it.SessionID,
-		GuestID:    it.GuestID,
-		Position:   it.Position,
-		VideoID:    it.VideoID,
-		Title:      it.Title,
-		Artist:     it.Artist,
-		ArtworkURL: it.ArtworkURL,
-		SingerName: it.SingerName,
-		Status:     string(it.Status),
-		Score:      it.Score,
+		ID:                it.ID,
+		SessionID:         it.SessionID,
+		GuestID:           it.GuestID,
+		CompanionGuestIDs: it.CompanionGuestIDs,
+		Position:          it.Position,
+		VideoID:           it.VideoID,
+		Title:             it.Title,
+		Artist:            it.Artist,
+		ArtworkURL:        it.ArtworkURL,
+		SingerName:        it.SingerName,
+		Status:            string(it.Status),
+		Score:             it.Score,
 	}
 }
 

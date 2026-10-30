@@ -201,6 +201,10 @@ func (f *fakeQueue) SetScore(context.Context, int64, int) error                 
 func (f *fakeQueue) UpdateSinger(context.Context, int64, string) error          { return nil }
 func (f *fakeQueue) ResetForReplay(context.Context, int64) error                { return nil }
 
+func (f *fakeQueue) ClaimUnattributed(context.Context, int64, int64, string) (int64, error) {
+	return 0, nil
+}
+
 type fakeGuests struct{ guest domain.Guest }
 
 func (f *fakeGuests) Upsert(context.Context, int64, string, string) (domain.Guest, error) {

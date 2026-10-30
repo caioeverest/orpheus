@@ -42,8 +42,6 @@ export const dictionaries: Record<Locale, Record<string, string>> = {
     "sessions.active": "Active",
     "sessions.restart": "Restart",
     "sessions.end": "End",
-    "sessions.noScores": "No scores",
-    "sessions.top": "Top: {singer} ({score})",
     "sessions.restartHint":
       "Reopens the session and requeues its songs to play again.",
 
@@ -81,15 +79,10 @@ export const dictionaries: Record<Locale, Record<string, string>> = {
       "Couldn’t reach search. Check your connection (and that yt-dlp is available), then try again.",
     "search.noResults": "No results for “{query}”.",
     "search.karaoke": "Karaoke",
-    "search.singerPlaceholder": "Singer name",
     "search.add": "Add",
     "search.adding": "Adding…",
-    "search.addError": "Could not add the song.",
-    "search.pickTitle": "Who's singing?",
-    "search.pickSearch": "Search guests or type a new name…",
-    "search.pickNew": "Add “{name}” as a new guest",
-    "search.pickSolo": "Singing solo — nobody else picked",
-    "search.pickEmpty": "No guests yet",
+    "search.singerPlaceholder": "Singer name",
+    "search.companions": "Singing with",
 
     "queue.title": "Queue",
     "queue.count": "{count} songs",
@@ -288,8 +281,6 @@ export const dictionaries: Record<Locale, Record<string, string>> = {
     "sessions.active": "Ativa",
     "sessions.restart": "Reiniciar",
     "sessions.end": "Encerrar",
-    "sessions.noScores": "Sem pontuações",
-    "sessions.top": "Top: {singer} ({score})",
     "sessions.restartHint":
       "Reabre a sessão e recoloca as músicas na fila para tocar de novo.",
 
@@ -327,15 +318,10 @@ export const dictionaries: Record<Locale, Record<string, string>> = {
       "Não foi possível buscar. Verifique sua conexão (e se o yt-dlp está disponível) e tente novamente.",
     "search.noResults": "Nenhum resultado para “{query}”.",
     "search.karaoke": "Karaokê",
-    "search.singerPlaceholder": "Nome do cantor",
     "search.add": "Adicionar",
     "search.adding": "Adicionando…",
-    "search.addError": "Não foi possível adicionar a música.",
-    "search.pickTitle": "Quem canta?",
-    "search.pickSearch": "Buscar convidados ou digite um novo nome…",
-    "search.pickNew": "Adicionar “{name}” como novo convidado",
-    "search.pickSolo": "Cantando sozinho — ninguém escolhido",
-    "search.pickEmpty": "Nenhum convidado ainda",
+    "search.singerPlaceholder": "Nome do cantor",
+    "search.companions": "Cantando com",
 
     "queue.title": "Fila",
     "queue.count": "{count} músicas",

@@ -31,6 +31,33 @@ export interface AddSongInput {
   artist: string;
   artworkUrl: string;
   singerName: string;
+  companionGuestIds?: number[];
+}
+
+export interface LeaderboardEntry {
+  SingerName: string;
+  Songs: number;
+  TotalScore: number;
+  AverageScore: number;
+}
+
+interface RawLeaderboardEntry {
+  singerName: string;
+  songs: number;
+  totalScore: number;
+  averageScore: number;
+}
+
+// ApiError carries the HTTP status so callers can branch on 409 (name taken)
+// or 404 (not joined yet) without string matching.
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
 }
 
 const BASE = window.location.origin;
@@ -59,8 +86,15 @@ export class GuestClient {
       body: body ? JSON.stringify(body) : undefined,
     });
     if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      throw new Error(`${method} ${path} failed (${res.status}): ${detail}`);
+      const raw = await res.text().catch(() => "");
+      let message = raw;
+      try {
+        const parsed = JSON.parse(raw) as { error?: string };
+        if (parsed?.error) message = parsed.error;
+      } catch {
+        /* plain-text or empty body */
+      }
+      throw new ApiError(message || `${method} ${path} failed`, res.status);
     }
     if (res.status === 204) return undefined as T;
     return (await res.json()) as T;
@@ -108,6 +142,16 @@ export class GuestClient {
     return (body.items ?? []).map(mapQueueItem);
   }
 
+  // listGuests returns everyone who joined, typed loosely because the endpoint
+  // sends a createdAt the guest views never read.
+  async listGuests(): Promise<Guest[]> {
+    const body = await this.request<{ guests: Guest[] }>(
+      "GET",
+      `/sessions/${this.sessionID}/guests`,
+    );
+    return body.guests ?? [];
+  }
+
   addSong(deviceUuid: string, input: AddSongInput): Promise<RawQueueItem> {
     return this.request<RawQueueItem>(
       "POST",
@@ -121,6 +165,33 @@ export class GuestClient {
       "DELETE",
       `/sessions/${this.sessionID}/queue/${itemID}?deviceUuid=${encodeURIComponent(deviceUuid)}`,
     );
+  }
+
+  // resolveGuest restores this device's guest record from the server, so "my
+  // songs" survive a cleared tab even when the local entry is gone.
+  async resolveGuest(deviceUuid: string): Promise<Guest | null> {
+    try {
+      return await this.request<Guest>(
+        "GET",
+        `/sessions/${this.sessionID}/guests/me?deviceUuid=${encodeURIComponent(deviceUuid)}`,
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
+  async leaderboard(): Promise<LeaderboardEntry[]> {
+    const body = await this.request<{ entries: RawLeaderboardEntry[] }>(
+      "GET",
+      `/sessions/${this.sessionID}/leaderboard`,
+    );
+    return (body.entries ?? []).map((e) => ({
+      SingerName: e.singerName,
+      Songs: e.songs,
+      TotalScore: e.totalScore,
+      AverageScore: e.averageScore,
+    }));
   }
 
   eventsURL(): string {

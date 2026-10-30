@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ApiError } from "../lib/api";
 import type { T } from "../lib/i18n";
 
 interface Props {
@@ -20,7 +21,11 @@ export default function NameCapture({ onJoin, t }: Props) {
     try {
       await onJoin(trimmed);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("name.errorJoin"));
+      setError(
+        err instanceof ApiError && err.status === 409
+          ? t("name.taken")
+          : t("name.errorJoin"),
+      );
       setBusy(false);
     }
   };

@@ -172,6 +172,103 @@ func TestQueueScoreStatusAndReset(t *testing.T) {
 	}
 }
 
+func TestQueueSharesSongBetweenGuests(t *testing.T) {
+	ctx := context.Background()
+	pool := newTestPool(t)
+	sessions := NewSessionRepo(pool)
+	guests := NewGuestRepo(pool)
+	queue := NewQueueRepo(pool)
+
+	sess, err := sessions.Create(ctx)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	amanda, err := guests.Upsert(ctx, sess.ID, "device-a", "Amanda")
+	if err != nil {
+		t.Fatalf("upsert amanda: %v", err)
+	}
+	caio, err := guests.Upsert(ctx, sess.ID, "device-b", "Caio")
+	if err != nil {
+		t.Fatalf("upsert caio: %v", err)
+	}
+
+	shared, err := queue.Add(ctx, domain.QueueItem{
+		SessionID:         sess.ID,
+		GuestID:           &amanda.ID,
+		CompanionGuestIDs: []int64{caio.ID},
+		VideoID:           "v1",
+		SingerName:        domain.JoinSingers([]string{"Amanda", "Caio"}),
+	})
+	if err != nil {
+		t.Fatalf("add shared: %v", err)
+	}
+	got, err := queue.Get(ctx, shared.ID)
+	if err != nil {
+		t.Fatalf("get shared: %v", err)
+	}
+	if got.GuestID == nil || *got.GuestID != amanda.ID {
+		t.Fatalf("guestId = %v, want %d", got.GuestID, amanda.ID)
+	}
+	if len(got.CompanionGuestIDs) != 1 || got.CompanionGuestIDs[0] != caio.ID {
+		t.Fatalf("companionGuestIds = %v, want [%d]", got.CompanionGuestIDs, caio.ID)
+	}
+
+	solo, err := queue.Add(ctx, domain.QueueItem{SessionID: sess.ID, VideoID: "v2", SingerName: "Nina"})
+	if err != nil {
+		t.Fatalf("add solo: %v", err)
+	}
+	got, _ = queue.Get(ctx, solo.ID)
+	if len(got.CompanionGuestIDs) != 0 {
+		t.Fatalf("solo companions = %v, want none", got.CompanionGuestIDs)
+	}
+}
+
+func TestQueueClaimUnattributedItems(t *testing.T) {
+	ctx := context.Background()
+	pool := newTestPool(t)
+	sessions := NewSessionRepo(pool)
+	guests := NewGuestRepo(pool)
+	queue := NewQueueRepo(pool)
+
+	sess, err := sessions.Create(ctx)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	caio, err := guests.Upsert(ctx, sess.ID, "device-b", "Caio")
+	if err != nil {
+		t.Fatalf("upsert caio: %v", err)
+	}
+
+	claimed, err := queue.Add(ctx, domain.QueueItem{SessionID: sess.ID, VideoID: "v3", SingerName: "Bruno"})
+	if err != nil {
+		t.Fatalf("add claimed: %v", err)
+	}
+	other, err := queue.Add(ctx, domain.QueueItem{SessionID: sess.ID, VideoID: "v4", SingerName: "Outro"})
+	if err != nil {
+		t.Fatalf("add other: %v", err)
+	}
+
+	n, err := queue.ClaimUnattributed(ctx, sess.ID, caio.ID, "bruno")
+	if err != nil {
+		t.Fatalf("claim: %v", err)
+	}
+	if n != 1 {
+		t.Fatalf("claimed %d rows, want 1", n)
+	}
+	got, _ := queue.Get(ctx, claimed.ID)
+	if got.GuestID == nil || *got.GuestID != caio.ID {
+		t.Fatalf("claimed guestId = %v, want %d", got.GuestID, caio.ID)
+	}
+	got, _ = queue.Get(ctx, other.ID)
+	if got.GuestID != nil {
+		t.Fatalf("unrelated item claimed by %v", got.GuestID)
+	}
+	// Already-owned rows are never re-claimed.
+	if n, err = queue.ClaimUnattributed(ctx, sess.ID, caio.ID, "Bruno"); err != nil || n != 0 {
+		t.Fatalf("second claim = %d, %v; want 0, nil", n, err)
+	}
+}
+
 func TestGuestUpsertAndPendingItems(t *testing.T) {
 	ctx := context.Background()
 	pool := newTestPool(t)

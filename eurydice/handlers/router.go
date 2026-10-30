@@ -83,6 +83,7 @@ func (r *Router) Register(engine *gin.Engine) {
 		s.POST("/end", r.auth.RequireHostControl(), r.endSession)
 
 		s.GET("/guests", r.auth.RequireSessionAccess(), r.listGuests)
+		s.GET("/guests/me", r.auth.RequireSessionAccess(), r.resolveGuest)
 		s.POST("/guests", r.auth.RequireSessionAccess(), r.joinGuest)
 
 		s.GET("/queue", r.auth.RequireSessionAccess(), r.listQueue)

@@ -14,6 +14,8 @@ type AddInput struct {
 	SingerName string
 	// GuestID stamps the queuing guest, nil for host-added or desktop items.
 	GuestID *int64
+	// CompanionGuestIDs are the additional singers sharing the song.
+	CompanionGuestIDs []int64
 }
 
 // Actor is the authenticated caller acting on the queue: the host may touch
@@ -38,14 +40,15 @@ func NewManageQueue(queue domain.QueueRepository, notifier domain.Notifier) *Man
 
 func (m *ManageQueue) Add(ctx context.Context, sessionID int64, in AddInput) (domain.QueueItem, error) {
 	item, err := m.queue.Add(ctx, domain.QueueItem{
-		SessionID:  sessionID,
-		GuestID:    in.GuestID,
-		VideoID:    in.VideoID,
-		Title:      in.Title,
-		Artist:     in.Artist,
-		ArtworkURL: in.ArtworkURL,
-		SingerName: in.SingerName,
-		Status:     domain.StatusQueued,
+		SessionID:         sessionID,
+		GuestID:           in.GuestID,
+		CompanionGuestIDs: in.CompanionGuestIDs,
+		VideoID:           in.VideoID,
+		Title:             in.Title,
+		Artist:            in.Artist,
+		ArtworkURL:        in.ArtworkURL,
+		SingerName:        in.SingerName,
+		Status:            domain.StatusQueued,
 	})
 	if err != nil {
 		return domain.QueueItem{}, err

@@ -12,8 +12,8 @@ import (
 	"github.com/caioeverest/orpheus/internal/domain"
 )
 
-const queueColumns = `id, session_id, guest_id, position, video_id, title, artist,
-	artwork_url, singer_name, status, score, sung_at`
+const queueColumns = `id, session_id, guest_id, companion_guest_ids, position, video_id,
+	title, artist, artwork_url, singer_name, status, score, sung_at`
 
 type QueueRepo struct {
 	pool *pgxpool.Pool
@@ -29,17 +29,20 @@ func (r *QueueRepo) Add(ctx context.Context, item domain.QueueItem) (domain.Queu
 	if item.Status == "" {
 		item.Status = domain.StatusQueued
 	}
+	if item.CompanionGuestIDs == nil {
+		item.CompanionGuestIDs = []int64{}
+	}
 	row := r.pool.QueryRow(ctx, `
 		INSERT INTO queue_items
-			(session_id, guest_id, position, video_id, title, artist,
-			 artwork_url, singer_name, status)
+			(session_id, guest_id, companion_guest_ids, position, video_id, title,
+			 artist, artwork_url, singer_name, status)
 		VALUES (
-			$1, $2,
+			$1, $2, $3,
 			(SELECT COALESCE(MAX(position), -1) + 1 FROM queue_items WHERE session_id = $1),
-			$3, $4, $5, $6, $7, $8)
+			$4, $5, $6, $7, $8, $9)
 		RETURNING `+queueColumns,
-		item.SessionID, item.GuestID, item.VideoID, item.Title, item.Artist,
-		item.ArtworkURL, item.SingerName, string(item.Status))
+		item.SessionID, item.GuestID, item.CompanionGuestIDs, item.VideoID, item.Title,
+		item.Artist, item.ArtworkURL, item.SingerName, string(item.Status))
 	return scanQueueItem(row)
 }
 
@@ -123,6 +126,19 @@ func (r *QueueRepo) ResetForReplay(ctx context.Context, sessionID int64) error {
 	return nil
 }
 
+func (r *QueueRepo) ClaimUnattributed(
+	ctx context.Context, sessionID, guestID int64, singerName string,
+) (int64, error) {
+	tag, err := r.pool.Exec(ctx, `
+		UPDATE queue_items SET guest_id = $1
+		WHERE session_id = $2 AND guest_id IS NULL AND lower(singer_name) = lower($3)`,
+		guestID, sessionID, singerName)
+	if err != nil {
+		return 0, fmt.Errorf("claim unattributed items: %w", err)
+	}
+	return tag.RowsAffected(), nil
+}
+
 func collectQueueItems(rows pgx.Rows) ([]domain.QueueItem, error) {
 	var out []domain.QueueItem
 	for rows.Next() {
@@ -137,13 +153,14 @@ func collectQueueItems(rows pgx.Rows) ([]domain.QueueItem, error) {
 
 func scanQueueItem(row pgx.Row) (domain.QueueItem, error) {
 	var (
-		item    domain.QueueItem
-		guestID pgtype.Int8
-		status  string
-		score   pgtype.Int4
-		sungAt  pgtype.Timestamptz
+		item       domain.QueueItem
+		guestID    pgtype.Int8
+		companions []int64
+		status     string
+		score      pgtype.Int4
+		sungAt     pgtype.Timestamptz
 	)
-	if err := row.Scan(&item.ID, &item.SessionID, &guestID, &item.Position,
+	if err := row.Scan(&item.ID, &item.SessionID, &guestID, &companions, &item.Position,
 		&item.VideoID, &item.Title, &item.Artist, &item.ArtworkURL,
 		&item.SingerName, &status, &score, &sungAt); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -155,6 +172,7 @@ func scanQueueItem(row pgx.Row) (domain.QueueItem, error) {
 		v := guestID.Int64
 		item.GuestID = &v
 	}
+	item.CompanionGuestIDs = companions
 	item.Status = domain.QueueStatus(status)
 	if score.Valid {
 		v := int(score.Int32)

@@ -25,6 +25,12 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     "search.empty": "Search YouTube for any song to add it to the queue.",
     "search.failed": "Search failed",
     "search.addError": "Could not add song",
+    "search.addTitle": "Add to the queue?",
+    "search.singWithMore": "Sing with more people",
+    "search.singWithSearch": "Search for a person",
+    "search.noPeople": "No one found",
+    "search.addConfirm": "Add",
+    "search.addCancel": "Cancel",
     "aria.add": "Add {title}",
     "aria.preview": "Preview {title}",
 
@@ -36,6 +42,26 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     "tab.search": "Search",
     "tab.mine": "My songs",
     "tab.mineCount": "My songs ({n})",
+    "tab.queue": "Queue",
+    "tab.ranking": "Ranking",
+
+    "name.taken":
+      "That name is already taken. Add your surname or initials so everyone can tell you apart.",
+
+    "queue.nowPlaying": "On stage now",
+    "queue.next": "Up next",
+    "queue.you": "You",
+    "queue.line": "{n} in line",
+    "queue.empty": "The line is empty. Add a song from Search to get started.",
+
+    "ranking.empty": "No scores yet. Sing a song to get on the board.",
+    "ranking.songOne": "song",
+    "ranking.songMany": "songs",
+    "ranking.total": "total",
+    "ranking.you": "You",
+
+    "upnext.title": "You're up next!",
+    "upnext.body": "{title} is next — grab the mic.",
 
     "app.loading": "Loading…",
     "app.errMissing": "Missing session — rescan the QR.",
@@ -63,6 +89,12 @@ const dictionaries: Record<Locale, Record<string, string>> = {
       "Pesquise qualquer música no YouTube para adicionar à fila.",
     "search.failed": "Falha na busca",
     "search.addError": "Não foi possível adicionar a música",
+    "search.addTitle": "Adicionar à fila?",
+    "search.singWithMore": "Cantar com mais pessoas",
+    "search.singWithSearch": "Buscar pessoa",
+    "search.noPeople": "Ninguém encontrado",
+    "search.addConfirm": "Adicionar",
+    "search.addCancel": "Cancelar",
     "aria.add": "Adicionar {title}",
     "aria.preview": "Pré-visualizar {title}",
 
@@ -74,6 +106,26 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     "tab.search": "Buscar",
     "tab.mine": "Minhas músicas",
     "tab.mineCount": "Minhas músicas ({n})",
+    "tab.queue": "Fila",
+    "tab.ranking": "Ranking",
+
+    "name.taken":
+      "Esse nome já está em uso. Adicione seu sobrenome ou as iniciais para te diferenciarem.",
+
+    "queue.nowPlaying": "No palco agora",
+    "queue.next": "A seguir",
+    "queue.you": "Você",
+    "queue.line": "{n}º na fila",
+    "queue.empty": "A fila está vazia. Adicione uma música em Buscar.",
+
+    "ranking.empty": "Sem pontuações ainda. Cante para entrar no ranking.",
+    "ranking.songOne": "música",
+    "ranking.songMany": "músicas",
+    "ranking.total": "total",
+    "ranking.you": "Você",
+
+    "upnext.title": "É a sua vez!",
+    "upnext.body": "{title} é a próxima — pegue o microfone.",
 
     "app.loading": "Carregando…",
     "app.errMissing": "Sessão ausente — escaneie o QR novamente.",

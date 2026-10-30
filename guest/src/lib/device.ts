@@ -19,6 +19,10 @@ export function deviceUUID(): string {
   if (!id) {
     id = randomUUID();
     localStorage.setItem(DEVICE_KEY, id);
+    // Ask the browser to keep this origin's storage. Without it, ITP/eviction
+    // can drop the device id, and a new id means a new guest — the songs stay
+    // on the server but the browser can no longer prove it owns them.
+    void navigator.storage?.persist?.().catch(() => {});
   }
   return id;
 }

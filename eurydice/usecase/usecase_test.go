@@ -2,6 +2,8 @@ package usecase
 
 import (
 	"context"
+	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -192,6 +194,87 @@ func (r *fakeQueueRepo) ResetForReplay(_ context.Context, sessionID int64) error
 	return nil
 }
 
+func (r *fakeQueueRepo) ClaimUnattributed(
+	_ context.Context, sessionID, guestID int64, singerName string,
+) (int64, error) {
+	var claimed int64
+	for id, it := range r.rows {
+		if it.SessionID != sessionID || it.GuestID != nil {
+			continue
+		}
+		if !strings.EqualFold(it.SingerName, singerName) {
+			continue
+		}
+		it.GuestID = &guestID
+		r.rows[id] = it
+		claimed++
+	}
+	return claimed, nil
+}
+
+// fakeGuestRepo is an in-memory GuestRepository for leaderboard and claim tests.
+type fakeGuestRepo struct {
+	rows map[int64]domain.Guest
+}
+
+func newFakeGuestRepo() *fakeGuestRepo {
+	return &fakeGuestRepo{rows: map[int64]domain.Guest{}}
+}
+
+func (r *fakeGuestRepo) seed(id, sessionID int64, name string) domain.Guest {
+	g := domain.Guest{ID: id, SessionID: sessionID, DeviceUUID: "dev-" + name, Name: name}
+	r.rows[id] = g
+	return g
+}
+
+func (r *fakeGuestRepo) Upsert(
+	_ context.Context, sessionID int64, deviceUUID, name string,
+) (domain.Guest, error) {
+	for id, g := range r.rows {
+		if g.SessionID == sessionID && g.DeviceUUID == deviceUUID {
+			g.Name = name
+			r.rows[id] = g
+			return g, nil
+		}
+	}
+	id := int64(len(r.rows) + 1)
+	return r.seed(id, sessionID, name), nil
+}
+
+func (r *fakeGuestRepo) Get(_ context.Context, id int64) (domain.Guest, error) {
+	g, ok := r.rows[id]
+	if !ok {
+		return domain.Guest{}, domain.ErrGuestNotFound
+	}
+	return g, nil
+}
+
+func (r *fakeGuestRepo) Resolve(
+	_ context.Context, sessionID int64, deviceUUID string,
+) (domain.Guest, error) {
+	for _, g := range r.rows {
+		if g.SessionID == sessionID && g.DeviceUUID == deviceUUID {
+			return g, nil
+		}
+	}
+	return domain.Guest{}, domain.ErrGuestNotFound
+}
+
+func (r *fakeGuestRepo) ListPendingItems(_ context.Context, _ int64) ([]domain.QueueItem, error) {
+	return nil, nil
+}
+
+func (r *fakeGuestRepo) ListBySession(_ context.Context, sessionID int64) ([]domain.Guest, error) {
+	out := make([]domain.Guest, 0)
+	for _, g := range r.rows {
+		if g.SessionID == sessionID {
+			out = append(out, g)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
 // --- tests ------------------------------------------------------------------
 
 func TestManageSessionStartCreatesThenResumes(t *testing.T) {
@@ -199,7 +282,7 @@ func TestManageSessionStartCreatesThenResumes(t *testing.T) {
 	repo := newFakeSessionRepo()
 	n := &fakeNotifier{}
 	q := newFakeQueueRepo()
-	uc := NewManageSession(repo, q, NewGetLeaderboard(q), n)
+	uc := NewManageSession(repo, q, NewGetLeaderboard(q, newFakeGuestRepo()), n)
 
 	first, err := uc.Start(ctx)
 	if err != nil {
@@ -310,7 +393,7 @@ func TestGetLeaderboardAggregatesAndSorts(t *testing.T) {
 	repo.rows[5] = domain.QueueItem{ID: 5, SessionID: 7, SingerName: "Dot", Status: domain.StatusQueued, Score: score(99)}
 	repo.rows[6] = domain.QueueItem{ID: 6, SessionID: 99, SingerName: "Eve", Status: domain.StatusDone, Score: score(100)}
 
-	board, err := NewGetLeaderboard(repo).For(ctx, 7)
+	board, err := NewGetLeaderboard(repo, newFakeGuestRepo()).For(ctx, 7)
 	if err != nil {
 		t.Fatalf("For: %v", err)
 	}
@@ -322,5 +405,89 @@ func TestGetLeaderboardAggregatesAndSorts(t *testing.T) {
 	}
 	if board[1].SingerName != "Ana" || board[1].Songs != 2 || board[1].TotalScore != 180 || board[1].AverageScore != 90 {
 		t.Errorf("unexpected Ana entry: %+v", board[1])
+	}
+}
+
+func TestGetLeaderboardCreditsEverySinger(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeQueueRepo()
+	guests := newFakeGuestRepo()
+	guests.seed(1, 7, "Amanda")
+	guests.seed(2, 7, "Caio")
+	guests.seed(3, 7, "Duda")
+	score := func(v int) *int { return &v }
+	amanda, caio := int64(1), int64(2)
+
+	// A trio scored 90: every singer keeps the full 90. An unclaimed host
+	// item scored 50 stays on a text row.
+	repo.rows[1] = domain.QueueItem{
+		ID: 1, SessionID: 7, GuestID: &amanda, CompanionGuestIDs: []int64{caio, 3},
+		SingerName: "Amanda & Caio & Duda", Status: domain.StatusDone, Score: score(90),
+	}
+	repo.rows[2] = domain.QueueItem{
+		ID: 2, SessionID: 7, SingerName: "Zeca", Status: domain.StatusDone, Score: score(50),
+	}
+
+	board, err := NewGetLeaderboard(repo, guests).For(ctx, 7)
+	if err != nil {
+		t.Fatalf("For: %v", err)
+	}
+	if len(board) != 4 {
+		t.Fatalf("expected 4 ranked singers, got %d: %+v", len(board), board)
+	}
+	byName := map[string]LeaderboardEntry{}
+	for _, e := range board {
+		byName[e.SingerName] = e
+	}
+	for _, name := range []string{"Amanda", "Caio", "Duda"} {
+		e, ok := byName[name]
+		if !ok {
+			t.Fatalf("missing %s in %+v", name, board)
+		}
+		if e.Songs != 1 || e.TotalScore != 90 || e.AverageScore != 90 {
+			t.Errorf("%s should keep the full score, got %+v", name, e)
+		}
+	}
+	if e := byName["Zeca"]; e.TotalScore != 50 {
+		t.Errorf("unclaimed singer should keep a text row, got %+v", e)
+	}
+}
+
+func TestManageGuestJoinClaimsUnattributedItems(t *testing.T) {
+	ctx := context.Background()
+	guests := newFakeGuestRepo()
+	notifier := &fakeNotifier{}
+	queue := newFakeQueueRepo()
+	queue.rows[1] = domain.QueueItem{ID: 1, SessionID: 7, SingerName: "Bruno"}
+	queue.rows[2] = domain.QueueItem{ID: 2, SessionID: 7, SingerName: "Outro"}
+	uc := NewManageGuest(guests, queue, notifier)
+
+	guest, err := uc.Join(ctx, 7, "device-b", " bruno ")
+	if err != nil {
+		t.Fatalf("Join: %v", err)
+	}
+	claimed, _ := queue.Get(ctx, 1)
+	if claimed.GuestID == nil || *claimed.GuestID != guest.ID {
+		t.Errorf("expected item 1 claimed by %d, got %+v", guest.ID, claimed.GuestID)
+	}
+	untouched, _ := queue.Get(ctx, 2)
+	if untouched.GuestID != nil {
+		t.Errorf("unrelated item must stay unattributed, got %+v", untouched.GuestID)
+	}
+	if notifier.queue != 1 {
+		t.Errorf("expected one QueueChanged after a claim, got %d", notifier.queue)
+	}
+}
+
+func TestManageGuestJoinWithoutClaimStaysQuiet(t *testing.T) {
+	ctx := context.Background()
+	notifier := &fakeNotifier{}
+	uc := NewManageGuest(newFakeGuestRepo(), newFakeQueueRepo(), notifier)
+
+	if _, err := uc.Join(ctx, 7, "device-a", "Ana"); err != nil {
+		t.Fatalf("Join: %v", err)
+	}
+	if notifier.queue != 0 {
+		t.Errorf("a claim-less join must not emit QueueChanged, got %d", notifier.queue)
 	}
 }

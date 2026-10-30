@@ -44,7 +44,9 @@ func TestUpDownRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Skipf("connect Postgres: %v", err)
 	}
-	defer pool.Close()
+	// Close runs last: t.Cleanup is LIFO, so the schema reset below still has
+	// a live pool.
+	t.Cleanup(pool.Close)
 	if err := pool.Ping(ctx); err != nil {
 		t.Skipf("ping Postgres: %v", err)
 	}

@@ -13,6 +13,7 @@ export interface QueueItem {
   ID: number;
   SessionID: number;
   GuestID: number | null;
+  CompanionGuestIDs: number[];
   Position: number;
   VideoID: string;
   Title: string;
@@ -28,6 +29,7 @@ export interface RawQueueItem {
   id: number;
   sessionId: number;
   guestId?: number | null;
+  companionGuestIds?: number[] | null;
   position: number;
   videoId: string;
   title: string;
@@ -43,6 +45,7 @@ export function mapQueueItem(raw: RawQueueItem): QueueItem {
     ID: raw.id,
     SessionID: raw.sessionId,
     GuestID: raw.guestId ?? null,
+    CompanionGuestIDs: raw.companionGuestIds ?? [],
     Position: raw.position,
     VideoID: raw.videoId,
     Title: raw.title,

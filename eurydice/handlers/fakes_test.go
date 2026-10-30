@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -385,6 +386,24 @@ func (r *fakeQueueRepo) ResetForReplay(_ context.Context, sessionID int64) error
 		}
 	}
 	return nil
+}
+
+func (r *fakeQueueRepo) ClaimUnattributed(
+	_ context.Context, sessionID, guestID int64, singerName string,
+) (int64, error) {
+	var claimed int64
+	for id, it := range r.rows {
+		if it.SessionID != sessionID || it.GuestID != nil {
+			continue
+		}
+		if !strings.EqualFold(it.SingerName, singerName) {
+			continue
+		}
+		it.GuestID = &guestID
+		r.rows[id] = it
+		claimed++
+	}
+	return claimed, nil
 }
 
 type fakeGuestRepo struct {

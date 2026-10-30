@@ -12,6 +12,7 @@ export function devScoreItem(): QueueItem {
     ID: -1,
     SessionID: -1,
     GuestID: null,
+    CompanionGuestIDs: [],
     Position: 0,
     VideoID: "dev",
     Title: "Bohemian Rhapsody (Karaoke)",

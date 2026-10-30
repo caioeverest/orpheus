@@ -23,4 +23,8 @@ type QueueRepository interface {
 	// ResetForReplay returns every item of a session to the queued state,
 	// clearing score and sung_at so the session can be played again.
 	ResetForReplay(ctx context.Context, sessionID int64) error
+	// ClaimUnattributed attributes every guest-less item of a session whose
+	// singer name matches (case-insensitive) to guestID, returning how many
+	// rows changed. Items already owned by a guest are never touched.
+	ClaimUnattributed(ctx context.Context, sessionID, guestID int64, singerName string) (int64, error)
 }

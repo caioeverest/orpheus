@@ -20,6 +20,20 @@ func (r *Router) joinGuest(c *gin.Context) {
 	c.JSON(http.StatusOK, toGuestResponse(guest))
 }
 
+// resolveGuest returns the guest record for a device UUID, so a returning
+// browser can restore its identity (and therefore "my songs") from the server
+// without re-joining.
+func (r *Router) resolveGuest(c *gin.Context) {
+	guest, err := r.guests.Resolve(
+		c.Request.Context(), sessionIDOf(c), c.Query("deviceUuid"),
+	)
+	if err != nil {
+		r.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, toGuestResponse(guest))
+}
+
 func (r *Router) listGuests(c *gin.Context) {
 	guests, err := r.guests.List(c.Request.Context(), sessionIDOf(c))
 	if err != nil {

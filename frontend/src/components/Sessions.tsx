@@ -91,13 +91,7 @@ export default function Sessions({ onClose, onRestarted }: Props) {
                     </span>
                     <span className="truncate text-xs text-neutral-400">
                       {s.Owner ? `${s.Owner} · ` : ""}
-                      {t("queue.count", { count: s.Songs })} ·{" "}
-                      {s.TopSinger
-                        ? t("sessions.top", {
-                            singer: s.TopSinger,
-                            score: s.TopScore,
-                          })
-                        : t("sessions.noScores")}
+                      {t("queue.count", { count: s.Songs })}
                     </span>
                   </div>
                   <Button

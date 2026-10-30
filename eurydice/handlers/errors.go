@@ -25,7 +25,8 @@ func statusFor(err error) int {
 		return http.StatusForbidden
 	case errors.Is(err, domain.ErrInvalidCredentials):
 		return http.StatusUnauthorized
-	case errors.Is(err, domain.ErrUsernameTaken):
+	case errors.Is(err, domain.ErrUsernameTaken),
+		errors.Is(err, domain.ErrGuestNameTaken):
 		return http.StatusConflict
 	case errors.Is(err, domain.ErrInvalidState):
 		return http.StatusConflict

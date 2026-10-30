@@ -5,22 +5,33 @@ import {
   resultArtist,
   resultArtwork,
   resultTitle,
+  type Guest,
   type SearchResult,
 } from "../lib/api";
 import { useT } from "../lib/i18n";
 import Button from "./ui/Button";
 
+// A song takes at most five singers, so four companions beside the lead.
+const MAX_COMPANIONS = 4;
+
 interface Props {
-  onAdd: (result: SearchResult, singer: string) => Promise<void>;
+  onAdd: (
+    result: SearchResult,
+    singer: string,
+    companionIDs: number[],
+  ) => Promise<void>;
+  guests: Guest[];
+  onFocusGuests: () => void;
 }
 
-export default function SearchPanel({ onAdd }: Props) {
+export default function SearchPanel({ onAdd, guests, onFocusGuests }: Props) {
   const t = useT();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [singers, setSingers] = useState<Record<string, string>>({});
+  const [companions, setCompanions] = useState<number[]>([]);
   const [adding, setAdding] = useState<string | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
   const [searched, setSearched] = useState("");
@@ -44,13 +55,23 @@ export default function SearchPanel({ onAdd }: Props) {
       .finally(() => setLoading(false));
   };
 
+  const toggleCompanion = (id: number) =>
+    setCompanions((prev) =>
+      prev.includes(id)
+        ? prev.filter((x) => x !== id)
+        : prev.length < MAX_COMPANIONS
+          ? [...prev, id]
+          : prev,
+    );
+
   const submit = async (r: SearchResult) => {
     const id = r.Candidate.VideoID;
     setAdding(id);
     setAddError(null);
     try {
-      await onAdd(r, singers[id] ?? "");
+      await onAdd(r, singers[id] ?? "", companions);
       setSingers((prev) => ({ ...prev, [id]: "" }));
+      setCompanions([]);
     } catch (e) {
       setAddError(e instanceof Error ? e.message : "Could not add the song.");
     } finally {
@@ -73,6 +94,7 @@ export default function SearchPanel({ onAdd }: Props) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onFocus={onFocusGuests}
             placeholder={t("search.placeholder")}
             className="w-full rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-base transition outline-none placeholder:text-neutral-500 focus:border-emerald-400/40 focus:bg-white/10"
           />
@@ -90,6 +112,32 @@ export default function SearchPanel({ onAdd }: Props) {
           {t("search.search")}
         </Button>
       </form>
+
+      {guests.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="text-xs text-neutral-400">{t("search.companions")}</p>
+          <div className="flex flex-wrap gap-2">
+            {guests.map((g) => {
+              const picked = companions.includes(g.ID);
+              return (
+                <button
+                  key={g.ID}
+                  type="button"
+                  onClick={() => toggleCompanion(g.ID)}
+                  disabled={!picked && companions.length >= MAX_COMPANIONS}
+                  className={`rounded-full border px-3 py-1 text-xs transition ${
+                    picked
+                      ? "border-emerald-400/50 bg-emerald-400/20 text-emerald-200"
+                      : "border-white/10 bg-white/5 text-neutral-300 hover:bg-white/10 disabled:opacity-40"
+                  }`}
+                >
+                  {g.Name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {addError && (
         <p className="-mt-1 px-1 text-sm text-rose-400">{addError}</p>
@@ -148,6 +196,8 @@ export default function SearchPanel({ onAdd }: Props) {
                 onChange={(e) =>
                   setSingers((prev) => ({ ...prev, [id]: e.target.value }))
                 }
+                onFocus={onFocusGuests}
+                list="orpheus-guests"
                 placeholder={t("search.singerPlaceholder")}
                 className="w-24 flex-none rounded-xl border border-white/10 bg-black/20 px-2 py-1.5 text-sm outline-none focus:border-emerald-400/40"
               />
@@ -162,6 +212,12 @@ export default function SearchPanel({ onAdd }: Props) {
           );
         })}
       </div>
+
+      <datalist id="orpheus-guests">
+        {guests.map((g) => (
+          <option key={g.ID} value={g.Name} />
+        ))}
+      </datalist>
     </section>
   );
 }

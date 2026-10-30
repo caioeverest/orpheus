@@ -9,6 +9,10 @@ import (
 // ErrGuestNotFound is returned when a guest lookup matches no row.
 var ErrGuestNotFound = errors.New("guest not found")
 
+// ErrGuestNameTaken is returned when another guest in the same session already
+// uses that name. Names must stay distinguishable on the scoreboard.
+var ErrGuestNameTaken = errors.New("guest name taken")
+
 // Guest is an anonymous party-goer identified by a per-device UUID, scoped to a
 // single session.
 type Guest struct {

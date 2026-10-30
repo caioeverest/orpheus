@@ -64,9 +64,9 @@ func newHarness(t *testing.T) *harness {
 		}}),
 		usecase.NewCloudSession(store, store, store, hub),
 		usecase.NewManageQueue(queue, hub),
-		usecase.NewManageGuest(guests),
+		usecase.NewManageGuest(guests, queue, hub),
 		usecase.NewSearchSongs(fakeSearcher{}, fakeMetadata{}),
-		usecase.NewGetLeaderboard(queue),
+		usecase.NewGetLeaderboard(queue, guests),
 		hub,
 		zap.NewNop(),
 	)

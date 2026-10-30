@@ -1,11 +1,13 @@
-import { useState } from "react";
-import type { GuestClient, SearchResult } from "../lib/api";
+import { useEffect, useState } from "react";
+import type { Guest, GuestClient, SearchResult } from "../lib/api";
 import type { T } from "../lib/i18n";
+import AddSongSheet from "./AddSongSheet";
 
 interface Props {
   client: GuestClient;
   deviceUuid: string;
   singerName: string;
+  guestID: number;
   onAdded: () => void;
   t: T;
 }
@@ -20,6 +22,7 @@ export default function SearchView({
   client,
   deviceUuid,
   singerName,
+  guestID,
   onAdded,
   t,
 }: Props) {
@@ -30,6 +33,17 @@ export default function SearchView({
   const [addedIDs, setAddedIDs] = useState<Set<string>>(new Set());
   const [previewID, setPreviewID] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [guests, setGuests] = useState<Guest[]>([]);
+  const [pending, setPending] = useState<SearchResult | null>(null);
+
+  useEffect(() => {
+    client
+      .listGuests()
+      .then(setGuests)
+      .catch((e) => console.error(e));
+  }, [client]);
+
+  const others = guests.filter((g) => g.id !== guestID);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,7 +60,7 @@ export default function SearchView({
     }
   };
 
-  const add = async (r: SearchResult) => {
+  const add = async (r: SearchResult, companionGuestIds: number[]) => {
     setAddingID(r.videoId);
     setError(null);
     try {
@@ -56,6 +70,7 @@ export default function SearchView({
         artist: r.artist ?? r.channel,
         artworkUrl: r.artworkUrl ?? r.thumbnailUrl,
         singerName,
+        ...(companionGuestIds.length > 0 ? { companionGuestIds } : {}),
       });
       setAddedIDs((prev) => new Set(prev).add(r.videoId));
       onAdded();
@@ -116,7 +131,7 @@ export default function SearchView({
                 {previewID === r.videoId ? "✕" : "▶"}
               </button>
               <button
-                onClick={() => add(r)}
+                onClick={() => setPending(r)}
                 disabled={addingID === r.videoId}
                 className={`h-11 w-11 shrink-0 rounded-full text-xl font-bold transition active:scale-95 disabled:opacity-60 ${
                   addedIDs.has(r.videoId)
@@ -151,6 +166,21 @@ export default function SearchView({
         <p className="mt-16 text-center text-sm text-white/40">
           {t("search.empty")}
         </p>
+      )}
+
+      {/* Confirms the add; the song is solo unless other singers are picked. */}
+      {pending && (
+        <AddSongSheet
+          result={pending}
+          guests={others}
+          t={t}
+          onClose={() => setPending(null)}
+          onConfirm={(ids) => {
+            const r = pending;
+            setPending(null);
+            void add(r, ids);
+          }}
+        />
       )}
     </div>
   );

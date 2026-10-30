@@ -73,8 +73,8 @@ export interface SessionSummary {
   EndedAt: string | null;
   Active: boolean;
   Songs: number;
-  TopSinger: string;
-  TopScore: number;
+  Done: number;
+  Guests: number;
   Owner: string;
 }
 
@@ -178,12 +178,39 @@ export interface LeaderboardEntry {
   AverageScore: number;
 }
 
+export interface Guest {
+  ID: number;
+  Name: string;
+  DeviceUUID: string;
+  CreatedAt: string;
+}
+
+interface RawGuest {
+  id: number;
+  name: string;
+  deviceUuid: string;
+  createdAt: string;
+}
+
+export function mapGuest(raw: RawGuest): Guest {
+  return {
+    ID: raw.id,
+    Name: raw.name,
+    DeviceUUID: raw.deviceUuid,
+    CreatedAt: raw.createdAt,
+  };
+}
+
 export class AddInput {
   VideoID = "";
   Title = "";
   Artist = "";
   ArtworkURL = "";
   SingerName = "";
+  // Set when the host attributes the song to a guest already in the session.
+  GuestID: number | null = null;
+  // The other guests sharing the song; empty for a solo performance.
+  CompanionGuestIDs: number[] = [];
   constructor(source: Partial<AddInput> = {}) {
     Object.assign(this, source);
   }
@@ -271,8 +298,19 @@ export function activeCreds(): HostSession | null {
   return creds;
 }
 
-function setCreds(next: HostSession | null) {
+// accessToken is the credential session-scoped REST and SSE calls present: the
+// session's own host token when this device holds one, otherwise the login
+// token, which the backend also accepts for the session's owner (or an admin).
+export function accessToken(): string {
+  return creds?.hostToken || creds?.sessionToken || auth?.token || "";
+}
+
+// setCreds persists by default — the stored entry is the device's identity.
+// A session opened from the lobby is run-only instead, so the device keeps
+// hosting (and remembering) the session it created.
+function setCreds(next: HostSession | null, persist = true) {
   creds = next;
+  if (!persist) return;
   if (next) storeHost(next);
   else {
     try {
@@ -290,13 +328,13 @@ export function sseURL(sessionID: number, token: string): string {
 // ---- fetch helpers ----
 
 // `auth: true` sends the login token; `bearer` overrides both for a one-off
-// host-token call. Without either, the active session's host token is used.
+// host-token call. Without either, the active session's own credential is used.
 async function request<T>(
   path: string,
   init: RequestInit & { auth?: boolean; bearer?: string } = {},
 ): Promise<T> {
   const headers = new Headers(init.headers);
-  const bearer = init.bearer ?? (init.auth ? auth?.token : creds?.hostToken);
+  const bearer = init.bearer ?? (init.auth ? auth?.token : accessToken());
   if (bearer) headers.set("Authorization", `Bearer ${bearer}`);
   if (init.body) headers.set("Content-Type", "application/json");
 
@@ -364,7 +402,9 @@ export const App = {
   },
 
   // cloud session lifecycle
-  StartSession: async (): Promise<Session> => {
+  // AdoptSession reuses an existing open session (in-process or persisted) for
+  // this device; it never creates one. Returns null when nothing is open.
+  AdoptSession: async (): Promise<Session | null> => {
     // 1. Reuse the in-memory session shared across windows in this process.
     const existing = await WailsApp.HostSession().catch(
       () => new HostSession({ sessionId: 0 }),
@@ -386,11 +426,16 @@ export const App = {
           return sess;
         }
       } catch {
-        /* stored session is gone — create a fresh one below */
+        /* stored session is gone — clear the dead credentials */
       }
       setCreds(null);
     }
-    // 3. No open session for this device: create a new one.
+    return null;
+  },
+  StartSession: async (): Promise<Session> => {
+    const adopted = await App.AdoptSession();
+    if (adopted) return adopted;
+    // No open session for this device: create a new one.
     const fresh = await request<HostSession>("/sessions", {
       method: "POST",
       auth: true,
@@ -399,6 +444,17 @@ export const App = {
     setCreds(fresh);
     await WailsApp.SetHostSession(new HostSession(fresh)).catch(() => {});
     return getSession(fresh.sessionId);
+  },
+  // OpenSession switches the desktop to a session this user already owns. The
+  // login token is enough for its owner (or an admin), so no host token is
+  // needed. The switch is replaced in-process and in the Go host session (so
+  // every window follows) but is never persisted: the device keeps remembering
+  // the session it created across restarts.
+  OpenSession: async (id: number): Promise<Session> => {
+    const held = new HostSession({ sessionId: id });
+    setCreds(held, false);
+    await WailsApp.SetHostSession(held).catch(() => {});
+    return getSession(id);
   },
   ActiveSession: async (): Promise<Session> => {
     const held = await WailsApp.HostSession();
@@ -421,8 +477,9 @@ export const App = {
     }
     return sess;
   },
-  ListSessions: async (): Promise<SessionSummary[]> => {
-    const page = await request<{ sessions: RawSessionSummary[] }>("/sessions", {
+  ListSessions: async (limit?: number): Promise<SessionSummary[]> => {
+    const path = limit ? `/sessions?limit=${limit}` : "/sessions";
+    const page = await request<{ sessions: RawSessionSummary[] }>(path, {
       auth: true,
     });
     return (page.sessions ?? []).map(mapSummary);
@@ -438,6 +495,12 @@ export const App = {
     );
     return (body.items ?? []).map(mapQueueItem);
   },
+  ListGuests: async (sessionID: number): Promise<Guest[]> => {
+    const body = await request<{ guests: RawGuest[] }>(
+      `/sessions/${sessionID}/guests`,
+    );
+    return (body.guests ?? []).map(mapGuest);
+  },
   AddToQueue: async (
     sessionID: number,
     input: AddInput,
@@ -450,6 +513,10 @@ export const App = {
         artist: input.Artist,
         artworkUrl: input.ArtworkURL,
         singerName: input.SingerName,
+        ...(input.GuestID !== null ? { guestId: input.GuestID } : {}),
+        ...(input.CompanionGuestIDs.length > 0
+          ? { companionGuestIds: input.CompanionGuestIDs }
+          : {}),
       }),
     });
     return mapQueueItem(raw);
@@ -486,9 +553,13 @@ export const App = {
     });
   },
 
-  Leaderboard: async (sessionID: number): Promise<LeaderboardEntry[]> => {
+  Leaderboard: async (
+    sessionID: number,
+    useAuth = false,
+  ): Promise<LeaderboardEntry[]> => {
     const body = await request<{ entries: RawLeaderboardEntry[] }>(
       `/sessions/${sessionID}/leaderboard`,
+      { auth: useAuth },
     );
     return (body.entries ?? []).map((e) => ({
       SingerName: e.singerName,
@@ -573,6 +644,8 @@ interface RawSessionSummary {
   endedAt?: string | null;
   active: boolean;
   songCount: number;
+  doneCount: number;
+  guestCount: number;
   owner?: string;
 }
 
@@ -590,8 +663,8 @@ function mapSummary(raw: RawSessionSummary): SessionSummary {
     EndedAt: raw.endedAt ?? null,
     Active: raw.active,
     Songs: raw.songCount,
-    TopSinger: "",
-    TopScore: 0,
+    Done: raw.doneCount,
+    Guests: raw.guestCount,
     Owner: raw.owner ?? "",
   };
 }

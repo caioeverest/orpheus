@@ -12,6 +12,7 @@ interface Props {
   session: Session | null;
   view: "manage" | "play";
   onToggleView: () => void;
+  onOpenLounge: () => void;
   onEndSession: () => void;
   onShowLeaderboard: () => void;
   onOpenSessions: () => void;
@@ -24,6 +25,7 @@ export default function SessionBar({
   session,
   view,
   onToggleView,
+  onOpenLounge,
   onEndSession,
   onShowLeaderboard,
   onOpenSessions,
@@ -57,6 +59,7 @@ export default function SessionBar({
       )}
 
       <div className="flex shrink-0 items-center gap-2">
+        <Button onClick={onOpenLounge}>{t("nav.lounge")}</Button>
         <Button variant="primary" onClick={onToggleView}>
           {view === "manage" ? t("nav.play") : t("nav.manage")}
         </Button>

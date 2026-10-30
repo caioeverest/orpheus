@@ -8,6 +8,7 @@ import {
   resultArtwork,
   resultTitle,
   type AuthUser,
+  type Guest,
   type LeaderboardEntry,
   type QueueItem,
   type SearchResult,
@@ -27,6 +28,7 @@ import PlayView from "./components/PlayView";
 import PresenterControls from "./components/PresenterControls";
 import NowPlayingBar from "./components/NowPlayingBar";
 import Leaderboard from "./components/Leaderboard";
+import Lounge from "./components/Lounge";
 
 type View = "manage" | "play";
 type DisplayMode = "single" | "dual";
@@ -35,7 +37,9 @@ function AppView() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
   const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [guests, setGuests] = useState<Guest[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showSessions, setShowSessions] = useState(false);
@@ -47,13 +51,22 @@ function AppView() {
   );
   const [qrURL, setQRURL] = useState("");
   const [showQR, setShowQR] = useState(false);
+  // The lounge is reachable while a session runs, so the host can step out to
+  // the overview without ending the night.
+  const [showLounge, setShowLounge] = useState(false);
 
-  const refresh = useCallback(async () => {
+  const adoptSession = useCallback(async () => {
     try {
-      const s = await App.StartSession();
-      setSession(s);
-      setQRURL(activeCreds()?.qrUrl ?? "");
-      setQueue(await App.QueueList(s.ID));
+      const s = await App.AdoptSession();
+      if (s) {
+        setSession(s);
+        setQRURL(activeCreds()?.qrUrl ?? "");
+        setQueue(await App.QueueList(s.ID));
+        setShowLounge(false);
+      } else {
+        setSession(null);
+        setQueue([]);
+      }
     } catch (e) {
       // A rejected login token drops back to the sign-in screen.
       if (e instanceof ApiError && e.status === 401) {
@@ -62,8 +75,61 @@ function AppView() {
         return;
       }
       console.error(e);
+    } finally {
+      setSessionChecked(true);
     }
   }, []);
+
+  const startSession = useCallback(async () => {
+    try {
+      const s = await App.StartSession();
+      setSession(s);
+      setQRURL(activeCreds()?.qrUrl ?? "");
+      setQueue(await App.QueueList(s.ID));
+      setView("manage");
+      setShowLounge(false);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        setUser(null);
+        setSession(null);
+        return;
+      }
+      console.error(e);
+    } finally {
+      setSessionChecked(true);
+    }
+  }, []);
+
+  // openSession enters a night straight from the lounge: the login token is
+  // enough for the owner (or an admin), so no host token is needed.
+  const openSession = useCallback(async (id: number) => {
+    try {
+      const s = await App.OpenSession(id);
+      setSession(s);
+      setQRURL(activeCreds()?.qrUrl ?? "");
+      setQueue(await App.QueueList(s.ID));
+      setView("manage");
+      setShowLounge(false);
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
+  // Guests already on their phones are the ones a song can be attributed to,
+  // so the picker refreshes whenever the session changes or the host asks.
+  const reloadGuests = useCallback(() => {
+    if (!session) {
+      setGuests([]);
+      return;
+    }
+    App.ListGuests(session.ID)
+      .then(setGuests)
+      .catch((e) => console.error(e));
+  }, [session]);
+
+  useEffect(() => {
+    reloadGuests();
+  }, [reloadGuests]);
 
   const handleLogout = useCallback(async () => {
     await App.Logout().catch(() => {});
@@ -90,8 +156,8 @@ function AppView() {
 
   useEffect(() => {
     if (!user || user.MustChangePassword) return;
-    refresh();
-  }, [refresh, user]);
+    adoptSession();
+  }, [adoptSession, user]);
 
   useSessionEvents(session?.ID ?? null, setQueue);
 
@@ -110,8 +176,16 @@ function AppView() {
     };
   }, [mode]);
 
-  const handleAdd = async (r: SearchResult, singer: string) => {
+  const handleAdd = async (
+    r: SearchResult,
+    singer: string,
+    companionIDs: number[],
+  ) => {
     if (!session) throw new Error("No active session — restart the session.");
+    const typed = singer.trim();
+    const primary = typed
+      ? guests.find((g) => g.Name.toLowerCase() === typed.toLowerCase())
+      : undefined;
     const item = await App.AddToQueue(
       session.ID,
       new AddInput({
@@ -119,7 +193,9 @@ function AppView() {
         Title: resultTitle(r),
         Artist: resultArtist(r),
         ArtworkURL: resultArtwork(r),
-        SingerName: singer.trim() || "Guest",
+        SingerName: (primary?.Name ?? typed) || "Guest",
+        GuestID: primary?.ID ?? null,
+        CompanionGuestIDs: companionIDs.filter((id) => id !== primary?.ID),
       }),
     );
     // Reflect the add immediately instead of waiting for the SSE delta; the
@@ -149,7 +225,10 @@ function AppView() {
     } catch (e) {
       console.error(e);
     }
-    await refresh();
+    setSession(null);
+    setQueue([]);
+    setQRURL("");
+    setShowLounge(false);
   };
 
   const handleShowLeaderboard = async () => {
@@ -181,7 +260,7 @@ function AppView() {
 
   const locale = normalizeLocale(settings?.Locale);
 
-  if (!authChecked) {
+  if (!authChecked || (user && !sessionChecked)) {
     return (
       <I18nProvider locale={locale}>
         <div className="flex h-full items-center justify-center" />
@@ -200,45 +279,63 @@ function AppView() {
   return (
     <I18nProvider locale={locale}>
       <div className="flex h-full flex-col">
-        <SessionBar
-          session={session}
-          view={view}
-          onToggleView={() =>
-            setView((v) => (v === "manage" ? "play" : "manage"))
-          }
-          onEndSession={handleEndSession}
-          onShowLeaderboard={handleShowLeaderboard}
-          onOpenSessions={() => setShowSessions(true)}
-          onOpenSettings={() => setShowSettings(true)}
-          onShowQR={qrURL ? () => setShowQR(true) : undefined}
-          onLogout={handleLogout}
-        />
-
-        {dualUnavailable && (
-          <div className="flex items-center justify-between gap-3 border-b border-amber-400/20 bg-amber-400/10 px-6 py-2 text-xs text-amber-200">
-            <span>{translate(locale, "notice.dualUnavailable")}</span>
-            <button
-              onClick={() => setNoticeDismissed(true)}
-              className="rounded-full px-2 py-0.5 text-amber-200/80 transition hover:bg-amber-400/15"
-            >
-              {translate(locale, "notice.dismiss")}
-            </button>
-          </div>
-        )}
-
-        {view === "play" ? (
-          playSurface
+        {session === null || showLounge ? (
+          <Lounge
+            user={user}
+            activeSession={session}
+            onResume={() => setShowLounge(false)}
+            onOpenSession={openSession}
+            onStart={startSession}
+            onLogout={handleLogout}
+          />
         ) : (
           <>
-            <NowPlayingBar />
-            <main className="grid flex-1 grid-cols-1 gap-6 overflow-hidden p-6 lg:grid-cols-2">
-              <SearchPanel onAdd={handleAdd} />
-              <QueueList
-                items={queue}
-                onReorder={handleReorder}
-                onRemove={handleRemove}
-              />
-            </main>
+            <SessionBar
+              session={session}
+              view={view}
+              onToggleView={() =>
+                setView((v) => (v === "manage" ? "play" : "manage"))
+              }
+              onOpenLounge={() => setShowLounge(true)}
+              onEndSession={handleEndSession}
+              onShowLeaderboard={handleShowLeaderboard}
+              onOpenSessions={() => setShowSessions(true)}
+              onOpenSettings={() => setShowSettings(true)}
+              onShowQR={qrURL ? () => setShowQR(true) : undefined}
+              onLogout={handleLogout}
+            />
+
+            {dualUnavailable && (
+              <div className="flex items-center justify-between gap-3 border-b border-amber-400/20 bg-amber-400/10 px-6 py-2 text-xs text-amber-200">
+                <span>{translate(locale, "notice.dualUnavailable")}</span>
+                <button
+                  onClick={() => setNoticeDismissed(true)}
+                  className="rounded-full px-2 py-0.5 text-amber-200/80 transition hover:bg-amber-400/15"
+                >
+                  {translate(locale, "notice.dismiss")}
+                </button>
+              </div>
+            )}
+
+            {view === "play" ? (
+              playSurface
+            ) : (
+              <>
+                <NowPlayingBar />
+                <main className="grid flex-1 grid-cols-1 gap-6 overflow-hidden p-6 lg:grid-cols-2">
+                  <SearchPanel
+                    onAdd={handleAdd}
+                    guests={guests}
+                    onFocusGuests={reloadGuests}
+                  />
+                  <QueueList
+                    items={queue}
+                    onReorder={handleReorder}
+                    onRemove={handleRemove}
+                  />
+                </main>
+              </>
+            )}
           </>
         )}
 
@@ -252,7 +349,7 @@ function AppView() {
             onRestarted={() => {
               setShowSessions(false);
               setView("play");
-              void refresh();
+              void adoptSession();
             }}
           />
         )}

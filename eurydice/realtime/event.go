@@ -18,17 +18,18 @@ type Event struct {
 // Item is the JSON shape of a queue item streamed over SSE; it mirrors the REST
 // queue item response so clients share one model.
 type Item struct {
-	ID         int64  `json:"id"`
-	SessionID  int64  `json:"sessionId"`
-	GuestID    *int64 `json:"guestId,omitempty"`
-	Position   int    `json:"position"`
-	VideoID    string `json:"videoId"`
-	Title      string `json:"title"`
-	Artist     string `json:"artist"`
-	ArtworkURL string `json:"artworkUrl"`
-	SingerName string `json:"singerName"`
-	Status     string `json:"status"`
-	Score      *int   `json:"score,omitempty"`
+	ID                int64   `json:"id"`
+	SessionID         int64   `json:"sessionId"`
+	GuestID           *int64  `json:"guestId,omitempty"`
+	CompanionGuestIDs []int64 `json:"companionGuestIds,omitempty"`
+	Position          int     `json:"position"`
+	VideoID           string  `json:"videoId"`
+	Title             string  `json:"title"`
+	Artist            string  `json:"artist"`
+	ArtworkURL        string  `json:"artworkUrl"`
+	SingerName        string  `json:"singerName"`
+	Status            string  `json:"status"`
+	Score             *int    `json:"score,omitempty"`
 }
 
 type snapshotPayload struct {
@@ -50,17 +51,18 @@ type sessionEndedPayload struct {
 
 func toItem(it domain.QueueItem) Item {
 	return Item{
-		ID:         it.ID,
-		SessionID:  it.SessionID,
-		GuestID:    it.GuestID,
-		Position:   it.Position,
-		VideoID:    it.VideoID,
-		Title:      it.Title,
-		Artist:     it.Artist,
-		ArtworkURL: it.ArtworkURL,
-		SingerName: it.SingerName,
-		Status:     string(it.Status),
-		Score:      it.Score,
+		ID:                it.ID,
+		SessionID:         it.SessionID,
+		GuestID:           it.GuestID,
+		CompanionGuestIDs: it.CompanionGuestIDs,
+		Position:          it.Position,
+		VideoID:           it.VideoID,
+		Title:             it.Title,
+		Artist:            it.Artist,
+		ArtworkURL:        it.ArtworkURL,
+		SingerName:        it.SingerName,
+		Status:            string(it.Status),
+		Score:             it.Score,
 	}
 }
 
