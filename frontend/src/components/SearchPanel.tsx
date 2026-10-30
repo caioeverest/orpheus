@@ -9,15 +9,14 @@ import {
   type SearchResult,
 } from "../lib/api";
 import { useT } from "../lib/i18n";
+import AddSingersModal from "./AddSingersModal";
 import Button from "./ui/Button";
-
-// A song takes at most five singers, so four companions beside the lead.
-const MAX_COMPANIONS = 4;
 
 interface Props {
   onAdd: (
     result: SearchResult,
     singer: string,
+    leadGuestId: number | null,
     companionIDs: number[],
   ) => Promise<void>;
   guests: Guest[];
@@ -30,11 +29,8 @@ export default function SearchPanel({ onAdd, guests, onFocusGuests }: Props) {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
-  const [singers, setSingers] = useState<Record<string, string>>({});
-  const [companions, setCompanions] = useState<number[]>([]);
-  const [adding, setAdding] = useState<string | null>(null);
-  const [addError, setAddError] = useState<string | null>(null);
   const [searched, setSearched] = useState("");
+  const [pending, setPending] = useState<SearchResult | null>(null);
 
   const runSearch = () => {
     const q = query.trim();
@@ -55,30 +51,6 @@ export default function SearchPanel({ onAdd, guests, onFocusGuests }: Props) {
       .finally(() => setLoading(false));
   };
 
-  const toggleCompanion = (id: number) =>
-    setCompanions((prev) =>
-      prev.includes(id)
-        ? prev.filter((x) => x !== id)
-        : prev.length < MAX_COMPANIONS
-          ? [...prev, id]
-          : prev,
-    );
-
-  const submit = async (r: SearchResult) => {
-    const id = r.Candidate.VideoID;
-    setAdding(id);
-    setAddError(null);
-    try {
-      await onAdd(r, singers[id] ?? "", companions);
-      setSingers((prev) => ({ ...prev, [id]: "" }));
-      setCompanions([]);
-    } catch (e) {
-      setAddError(e instanceof Error ? e.message : "Could not add the song.");
-    } finally {
-      setAdding(null);
-    }
-  };
-
   const q = searched.trim();
 
   return (
@@ -94,7 +66,6 @@ export default function SearchPanel({ onAdd, guests, onFocusGuests }: Props) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onFocus={onFocusGuests}
             placeholder={t("search.placeholder")}
             className="w-full rounded-2xl border border-white/10 bg-white/5 px-5 py-3 text-base transition outline-none placeholder:text-neutral-500 focus:border-emerald-400/40 focus:bg-white/10"
           />
@@ -112,36 +83,6 @@ export default function SearchPanel({ onAdd, guests, onFocusGuests }: Props) {
           {t("search.search")}
         </Button>
       </form>
-
-      {guests.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <p className="text-xs text-neutral-400">{t("search.companions")}</p>
-          <div className="flex flex-wrap gap-2">
-            {guests.map((g) => {
-              const picked = companions.includes(g.ID);
-              return (
-                <button
-                  key={g.ID}
-                  type="button"
-                  onClick={() => toggleCompanion(g.ID)}
-                  disabled={!picked && companions.length >= MAX_COMPANIONS}
-                  className={`rounded-full border px-3 py-1 text-xs transition ${
-                    picked
-                      ? "border-emerald-400/50 bg-emerald-400/20 text-emerald-200"
-                      : "border-white/10 bg-white/5 text-neutral-300 hover:bg-white/10 disabled:opacity-40"
-                  }`}
-                >
-                  {g.Name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {addError && (
-        <p className="-mt-1 px-1 text-sm text-rose-400">{addError}</p>
-      )}
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
         {!searched && (
@@ -191,33 +132,30 @@ export default function SearchPanel({ onAdd, guests, onFocusGuests }: Props) {
                   {resultArtist(r)} · {formatDuration(r.Candidate.Duration)}
                 </p>
               </div>
-              <input
-                value={singers[id] ?? ""}
-                onChange={(e) =>
-                  setSingers((prev) => ({ ...prev, [id]: e.target.value }))
-                }
-                onFocus={onFocusGuests}
-                list="orpheus-guests"
-                placeholder={t("search.singerPlaceholder")}
-                className="w-24 flex-none rounded-xl border border-white/10 bg-black/20 px-2 py-1.5 text-sm outline-none focus:border-emerald-400/40"
-              />
               <Button
                 variant="primary"
-                onClick={() => submit(r)}
-                disabled={adding === id}
+                onClick={() => {
+                  onFocusGuests();
+                  setPending(r);
+                }}
               >
-                {adding === id ? t("search.adding") : t("search.add")}
+                {t("search.add")}
               </Button>
             </div>
           );
         })}
       </div>
 
-      <datalist id="orpheus-guests">
-        {guests.map((g) => (
-          <option key={g.ID} value={g.Name} />
-        ))}
-      </datalist>
+      {pending && (
+        <AddSingersModal
+          result={pending}
+          guests={guests}
+          onClose={() => setPending(null)}
+          onConfirm={(leadName, leadGuestId, companionIDs) =>
+            onAdd(pending, leadName, leadGuestId, companionIDs)
+          }
+        />
+      )}
     </section>
   );
 }

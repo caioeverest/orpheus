@@ -179,13 +179,10 @@ function AppView() {
   const handleAdd = async (
     r: SearchResult,
     singer: string,
+    leadGuestId: number | null,
     companionIDs: number[],
   ) => {
     if (!session) throw new Error("No active session — restart the session.");
-    const typed = singer.trim();
-    const primary = typed
-      ? guests.find((g) => g.Name.toLowerCase() === typed.toLowerCase())
-      : undefined;
     const item = await App.AddToQueue(
       session.ID,
       new AddInput({
@@ -193,9 +190,9 @@ function AppView() {
         Title: resultTitle(r),
         Artist: resultArtist(r),
         ArtworkURL: resultArtwork(r),
-        SingerName: (primary?.Name ?? typed) || "Guest",
-        GuestID: primary?.ID ?? null,
-        CompanionGuestIDs: companionIDs.filter((id) => id !== primary?.ID),
+        SingerName: singer.trim() || "Guest",
+        GuestID: leadGuestId,
+        CompanionGuestIDs: companionIDs.filter((id) => id !== leadGuestId),
       }),
     );
     // Reflect the add immediately instead of waiting for the SSE delta; the
