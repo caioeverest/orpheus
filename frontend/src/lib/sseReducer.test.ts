@@ -71,6 +71,13 @@ describe("applyServerEvent", () => {
     expect(state.items).toEqual([]);
   });
 
+  it("keeps the queue when an update has no item list", () => {
+    const state = applyServerEvent(initialSessionState, "snapshot", {
+      items: [rawItem(1)],
+    });
+    expect(applyServerEvent(state, "queue.changed", {})).toBe(state);
+  });
+
   it("ignores unknown events", () => {
     const state = applyServerEvent(initialSessionState, "mystery", {});
     expect(state).toBe(initialSessionState);

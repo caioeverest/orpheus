@@ -1,7 +1,3 @@
-// Pure shared models and mappers for the cloud API. Kept free of any Wails
-// runtime import so non-DOM code (the SSE reducer and its unit test) can use
-// them without pulling in @wailsio/runtime (which touches `window` on load).
-
 export enum QueueStatus {
   StatusQueued = "queued",
   StatusPlaying = "playing",

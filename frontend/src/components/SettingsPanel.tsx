@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   App,
-  Settings,
+  type Settings,
   API_BASE_URL,
   activeCreds,
   IS_DEV,
@@ -10,6 +10,7 @@ import {
   type BackendHealth,
 } from "../lib/api";
 import { useT, type TFunc } from "../lib/i18n";
+import { DEFAULTS } from "../lib/settings";
 import MicSettings from "./MicSettings";
 import ScoringSettings from "./ScoringSettings";
 import Button from "./ui/Button";
@@ -21,16 +22,6 @@ interface Props {
 }
 
 type Tab = "playback" | "microphone" | "scoring" | "appearance" | "status";
-
-const DEFAULTS = {
-  gap: 20,
-  countdown: 10,
-  preload: 3,
-  endTrim: 6,
-  displayMode: "auto",
-  icon: "icon",
-  locale: "en",
-};
 
 const ICON_OPTIONS = [
   { key: "icon", labelKey: "settings.icon.classic", src: "/icons/icon.png" },
@@ -61,22 +52,18 @@ export default function SettingsPanel({ settings, onClose, onSave }: Props) {
 
   useEffect(() => {
     App.Version()
-      .then((v) =>
-        setVersion(
-          v.Mode && v.Mode !== "" ? `${v.Version} · ${v.Mode}` : v.Version,
-        ),
-      )
+      .then((v) => setVersion(v.Mode ? `${v.Version} · ${v.Mode}` : v.Version))
       .catch(() => setVersion(""));
   }, []);
 
   const reset = () => {
-    setGap(DEFAULTS.gap);
-    setCountdown(DEFAULTS.countdown);
-    setPreload(DEFAULTS.preload);
-    setEndTrim(DEFAULTS.endTrim);
-    setDisplayMode(DEFAULTS.displayMode);
-    setLocale(DEFAULTS.locale);
-    pickIcon(DEFAULTS.icon);
+    setGap(DEFAULTS.GapSeconds);
+    setCountdown(DEFAULTS.CountdownSeconds);
+    setPreload(DEFAULTS.PreloadCount);
+    setEndTrim(DEFAULTS.EndTrimSeconds);
+    setDisplayMode(DEFAULTS.DisplayMode);
+    setLocale(DEFAULTS.Locale);
+    pickIcon(DEFAULTS.IconChoice);
   };
 
   const pickIcon = (choice: string) => {
@@ -90,17 +77,15 @@ export default function SettingsPanel({ settings, onClose, onSave }: Props) {
     const safeCountdown = clamp(countdown, 0, Math.min(60, safeGap));
     setSaving(true);
     try {
-      await onSave(
-        new Settings({
-          GapSeconds: safeGap,
-          CountdownSeconds: safeCountdown,
-          PreloadCount: safePreload,
-          EndTrimSeconds: clamp(endTrim, 0, 60),
-          DisplayMode: displayMode,
-          IconChoice: iconChoice,
-          Locale: locale,
-        }),
-      );
+      await onSave({
+        GapSeconds: safeGap,
+        CountdownSeconds: safeCountdown,
+        PreloadCount: safePreload,
+        EndTrimSeconds: clamp(endTrim, 0, 60),
+        DisplayMode: displayMode,
+        IconChoice: iconChoice,
+        Locale: locale,
+      });
     } finally {
       setSaving(false);
     }

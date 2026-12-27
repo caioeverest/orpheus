@@ -1,19 +1,5 @@
 import { App } from "./api";
 
-// The player runs inside an iframe served from a loopback http origin (see the
-// Go embed server). Embedding YouTube directly from the wails:// app scheme is
-// rejected with error 153, so we proxy through that http page and drive it via
-// postMessage.
-
-let basePromise: Promise<string> | null = null;
-
-function embedBase(): Promise<string> {
-  if (!basePromise) {
-    basePromise = App.EmbedBaseURL().catch(() => "");
-  }
-  return basePromise as Promise<string>;
-}
-
 export interface PlayerHandlers {
   onEnded?: () => void;
   onStateChange?: (state: number) => void;
@@ -81,7 +67,8 @@ export class KaraokePlayer {
     };
     window.addEventListener("message", this.onMessage);
 
-    void embedBase().then((base) => {
+    // YouTube rejects the wails:// origin with error 153.
+    void App.EmbedBaseURL().then((base) => {
       if (this.destroyed) return;
       if (!base) {
         handlers.onError?.(-1);

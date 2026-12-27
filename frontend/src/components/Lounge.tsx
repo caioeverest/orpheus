@@ -6,15 +6,15 @@ import {
   type Session,
   type SessionSummary,
 } from "../lib/api";
+import { formatSessionDate } from "../lib/format";
 import { useT } from "../lib/i18n";
-import { LOUNGE_SESSION_COUNT } from "../lib/lounge";
 import Button from "./ui/Button";
 import ScoreboardList from "./ScoreboardList";
 
+const LOUNGE_SESSION_COUNT = 5;
+
 interface Props {
   user: AuthUser;
-  // The session this device is already running, if any: the lounge then offers
-  // a way straight back into it instead of starting another night.
   activeSession: Session | null;
   onResume: () => void;
   onOpenSession: (id: number) => Promise<void>;
@@ -34,15 +34,7 @@ interface Totals {
   guests: number;
 }
 
-function fmtDate(value: string): string {
-  const d = new Date(value);
-  return Number.isNaN(d.getTime())
-    ? ""
-    : d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-}
-
-// Roll the listed nights into the headline counts and a combined top-singer
-// board (each night contributes only its own top few, so this is a preview).
+// Each session contributes only its top three singers.
 function aggregate(cards: Card[]): {
   totals: Totals;
   singers: LeaderboardEntry[];
@@ -108,8 +100,6 @@ export default function Lounge({
         const withTop = await Promise.all(
           rows.map(async (summary) => ({
             summary,
-            // Past sessions have no stored host token; the login token works
-            // for the owner (or an admin) via the backend's session guard.
             top: await App.Leaderboard(summary.ID, true)
               .then((entries) => entries.slice(0, 3))
               .catch(() => []),
@@ -208,7 +198,7 @@ export default function Lounge({
                 >
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-neutral-100">
-                      {fmtDate(summary.StartedAt)}
+                      {formatSessionDate(summary.StartedAt)}
                     </span>
                     {summary.Active && (
                       <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] tracking-wide text-emerald-300 uppercase">

@@ -40,10 +40,7 @@ function nextQueued(items: QueueItem[]): QueueItem | undefined {
     .sort((a, b) => a.Position - b.Position)[0];
 }
 
-export function usePlayback(
-  items: QueueItem[],
-  settings: Settings | null,
-): Playback {
+export function usePlayback(items: QueueItem[], settings: Settings): Playback {
   const [phase, setPhase] = useState<PlaybackPhase>("idle");
   const [currentId, setCurrentId] = useState<number | null>(null);
   const [finishedId, setFinishedId] = useState<number | null>(null);
@@ -70,10 +67,10 @@ export function usePlayback(
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
-  const gapSeconds = settings?.GapSeconds ?? 20;
-  const countdownSeconds = settings?.CountdownSeconds ?? 10;
-  const preloadCount = settings?.PreloadCount ?? 3;
-  const endTrim = settings?.EndTrimSeconds ?? 0;
+  const gapSeconds = settings.GapSeconds;
+  const countdownSeconds = settings.CountdownSeconds;
+  const preloadCount = settings.PreloadCount;
+  const endTrim = settings.EndTrimSeconds;
 
   const upcoming = useMemo(
     () =>
@@ -153,11 +150,11 @@ export function usePlayback(
       if (samples.length > 0) {
         const result = new HeuristicScorer(getScoringPrefs()).score(samples);
         setScore(result);
-        // Recording the score marks the item done on the cloud.
         void App.SetScore(id, result.overall);
       } else {
         setScoreUnavailable(true);
-        void App.SetQueueStatus(id, QueueStatus.StatusDone);
+        // The API only counts scored songs as done.
+        void App.SetQueueStatus(id, QueueStatus.StatusSkipped);
       }
     }
     beginGap();

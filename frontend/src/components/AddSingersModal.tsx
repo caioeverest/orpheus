@@ -1,81 +1,76 @@
-import { useState } from "react";
-import {
-  resultArtist,
-  resultTitle,
-  type Guest,
-  type SearchResult,
-} from "../lib/api";
+import { useEffect, useState } from "react";
+import { App, type AddInput, type Guest, type SearchResult } from "../lib/api";
 import { useT } from "../lib/i18n";
 import Button from "./ui/Button";
 
-// Five singers max for one song, the same cap the server enforces.
 const MAX_SINGERS = 5;
-
-interface Picked {
-  name: string;
-  guestId: number | null;
-}
 
 interface Props {
   result: SearchResult;
-  guests: Guest[];
-  onConfirm: (
-    leadName: string,
-    leadGuestId: number | null,
-    companionIDs: number[],
-  ) => Promise<void>;
+  sessionID: number;
+  onConfirm: (input: AddInput) => Promise<void>;
   onClose: () => void;
 }
 
 export default function AddSingersModal({
   result,
-  guests,
+  sessionID,
   onConfirm,
   onClose,
 }: Props) {
   const t = useT();
   const [query, setQuery] = useState("");
-  const [picked, setPicked] = useState<Picked[]>([]);
+  const [guests, setGuests] = useState<Guest[] | null>(null);
+  const [picked, setPicked] = useState<Guest[]>([]);
+  const [newSinger, setNewSinger] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const q = query.trim().toLowerCase();
-  const filtered = guests.filter((g) => g.Name.toLowerCase().includes(q));
-  const exact = guests.some((g) => g.Name.toLowerCase() === q);
-  const freeLead = picked.some((p) => p.guestId === null);
-  const atCap = picked.length >= MAX_SINGERS;
-  const canAddNew = q.length > 0 && !exact && (!atCap || freeLead);
+  useEffect(() => {
+    let cancelled = false;
+    App.ListGuests(sessionID)
+      .then((list) => {
+        if (!cancelled) setGuests(list);
+      })
+      .catch(() => {
+        if (!cancelled) setGuests([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionID]);
 
-  const toggle = (g: Guest) =>
-    setPicked((prev) => {
-      if (prev.some((p) => p.guestId === g.ID)) {
-        return prev.filter((p) => p.guestId !== g.ID);
-      }
-      return prev.length < MAX_SINGERS
-        ? [...prev, { name: g.Name, guestId: g.ID }]
-        : prev;
-    });
-
-  const addNew = () => {
-    const name = query.trim();
-    if (!name) return;
-    setPicked((prev) => [
-      { name, guestId: null },
-      ...prev.filter((p) => p.guestId !== null),
-    ]);
-    setQuery("");
-  };
+  const name = query.trim();
+  const q = name.toLowerCase();
+  const filtered = (guests ?? []).filter((g) =>
+    g.name.toLowerCase().includes(q),
+  );
+  const names = picked.map((g) => g.name);
+  if (newSinger) names.unshift(newSinger);
+  const atCap = names.length >= MAX_SINGERS;
+  const canAddNew =
+    name &&
+    guests &&
+    (!atCap || newSinger) &&
+    !filtered.some((g) => g.name.toLowerCase() === q);
 
   const confirm = async () => {
-    const [lead, ...rest] = picked;
+    const [lead, ...others] = picked;
+    const companions = newSinger ? picked : others;
     setBusy(true);
     setError(null);
     try {
-      await onConfirm(
-        lead?.name ?? "",
-        lead?.guestId ?? null,
-        rest.flatMap((p) => (p.guestId === null ? [] : [p.guestId])),
-      );
+      await onConfirm({
+        videoId: result.videoId,
+        title: result.title,
+        artist: result.artist || result.channel,
+        artworkUrl: result.artworkUrl || result.thumbnailUrl,
+        singerName: newSinger || lead?.name || "Guest",
+        guestId: newSinger ? undefined : lead?.id,
+        companionGuestIds: companions.length
+          ? companions.map((g) => g.id)
+          : undefined,
+      });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("search.addError"));
@@ -90,15 +85,20 @@ export default function AddSingersModal({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-labelledby="singers-title"
         className="flex max-h-[80vh] w-full max-w-md flex-col gap-4 rounded-3xl border border-white/10 bg-neutral-900/90 p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex flex-col gap-1">
-          <h2 className="text-lg font-semibold tracking-tight">
+          <h2
+            id="singers-title"
+            className="text-lg font-semibold tracking-tight"
+          >
             {t("search.pickTitle")}
           </h2>
           <p className="truncate text-sm text-neutral-400">
-            {resultTitle(result)} · {resultArtist(result)}
+            {result.title} · {result.artist || result.channel}
           </p>
         </div>
 
@@ -112,12 +112,17 @@ export default function AddSingersModal({
 
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
           {filtered.map((g) => {
-            const isPicked = picked.some((p) => p.guestId === g.ID);
+            const isPicked = picked.includes(g);
             return (
               <button
-                key={g.ID}
+                key={g.id}
+                aria-pressed={isPicked}
                 type="button"
-                onClick={() => toggle(g)}
+                onClick={() =>
+                  setPicked(
+                    isPicked ? picked.filter((p) => p !== g) : [...picked, g],
+                  )
+                }
                 disabled={!isPicked && atCap}
                 className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-left text-sm transition disabled:opacity-40 ${
                   isPicked
@@ -125,12 +130,12 @@ export default function AddSingersModal({
                     : "border-white/10 bg-white/5 text-neutral-200 hover:bg-white/10"
                 }`}
               >
-                <span className="truncate">{g.Name}</span>
+                <span className="truncate">{g.name}</span>
                 {isPicked && <span aria-hidden>✓</span>}
               </button>
             );
           })}
-          {guests.length === 0 && (
+          {guests?.length === 0 && (
             <p className="px-2 py-6 text-center text-sm text-neutral-500">
               {t("search.pickEmpty")}
             </p>
@@ -138,23 +143,24 @@ export default function AddSingersModal({
           {canAddNew && (
             <button
               type="button"
-              onClick={addNew}
+              onClick={() => {
+                setNewSinger(name);
+                setQuery("");
+              }}
               className="flex items-center gap-2 rounded-2xl border border-dashed border-white/20 px-4 py-2.5 text-left text-sm text-neutral-300 transition hover:border-emerald-400/40 hover:bg-white/5"
             >
-              {t("search.pickNew", { name: query.trim() })}
+              {t("search.pickNew", { name })}
             </button>
           )}
         </div>
 
         <div className="flex items-center justify-between gap-3 text-xs">
           <span className="truncate text-neutral-400">
-            {picked.length > 0
-              ? picked.map((p) => p.name).join(" & ")
-              : t("search.pickSolo")}
+            {names.length > 0 ? names.join(" & ") : t("search.pickSolo")}
           </span>
-          {picked.length > 0 && (
+          {names.length > 0 && (
             <span className="flex-none text-neutral-500">
-              {picked.length}/{MAX_SINGERS}
+              {names.length}/{MAX_SINGERS}
             </span>
           )}
         </div>

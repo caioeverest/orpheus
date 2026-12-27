@@ -40,14 +40,10 @@ export const dictionaries: Record<Locale, Record<string, string>> = {
     "sessions.title": "Sessions",
     "sessions.empty": "No sessions yet.",
     "sessions.active": "Active",
-    "sessions.restart": "Restart",
     "sessions.end": "End",
-    "sessions.restartHint":
-      "Reopens the session and requeues its songs to play again.",
 
     "lounge.title": "Orpheus Lounge",
-    "lounge.tagline":
-      "Welcome back. Resume an old night below or start a new one.",
+    "lounge.tagline": "Open an active session or start a new one.",
     "lounge.start": "Start session",
     "lounge.starting": "Starting…",
     "lounge.backToSession": "Back to session #{id}",
@@ -283,14 +279,10 @@ export const dictionaries: Record<Locale, Record<string, string>> = {
     "sessions.title": "Sessões",
     "sessions.empty": "Nenhuma sessão ainda.",
     "sessions.active": "Ativa",
-    "sessions.restart": "Reiniciar",
     "sessions.end": "Encerrar",
-    "sessions.restartHint":
-      "Reabre a sessão e recoloca as músicas na fila para tocar de novo.",
 
     "lounge.title": "Lounge do Orpheus",
-    "lounge.tagline":
-      "Bem-vindo de volta. Retome uma noite antiga abaixo ou inicie uma nova.",
+    "lounge.tagline": "Abra uma sessão ativa ou inicie uma nova.",
     "lounge.start": "Iniciar sessão",
     "lounge.starting": "Iniciando…",
     "lounge.backToSession": "Voltar para a sessão #{id}",

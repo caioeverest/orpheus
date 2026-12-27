@@ -1,11 +1,6 @@
-// Cloud HTTP client for the desktop thin player. The desktop no longer embeds
-// the Go backend: the queue, search, sessions, scoring, and leaderboard all
-// live in the cloud and are reached over HTTP/SSE here. Only host-local
-// concerns (embed origin, window chrome, app icon, shared session creds) still
-// go through the Wails-bound service.
 import { App as WailsApp } from "../../bindings/github.com/caioeverest/orpheus/internal/app";
 import { HostSession } from "../../bindings/github.com/caioeverest/orpheus/internal/app/models";
-import { getStoredSettings, storeSettings } from "./settings";
+import { getStoredSettings, storeSettings, type Settings } from "./settings";
 import {
   mapQueueItem,
   QueueStatus,
@@ -13,15 +8,11 @@ import {
   type RawQueueItem,
 } from "./models";
 
-export { mapQueueItem, QueueStatus };
-export type { QueueItem, RawQueueItem };
+export type { Settings } from "./settings";
+export { QueueStatus };
+export type { QueueItem };
 
-// The production cloud address is baked into the binary so a distributed desktop
-// app reaches the backend with zero configuration — a non-technical user never
-// sets anything. Release builds ALWAYS use the baked address (env var only as a
-// fallback if it is left blank). In a dev build you can pick between this baked
-// production backend and a local server from Settings → Status; the choice
-// persists in localStorage. To permanently repoint a release, edit the constant.
+// Only development builds can switch to localhost.
 const BAKED_API_URL = "https://orpheus.everest.codes";
 const LOCAL_API_URL = "http://localhost:8080";
 const DEV_BACKEND_KEY = "orpheus.devBackend";
@@ -30,7 +21,6 @@ export const IS_DEV: boolean = import.meta.env.DEV;
 
 export type DevBackend = "prod" | "local";
 
-// Dev-only backend selection (defaults to local for the usual dev loop).
 export function devBackend(): DevBackend {
   if (!IS_DEV) return "prod";
   try {
@@ -58,8 +48,6 @@ function resolveBaseURL(): string {
 
 export const API_BASE_URL: string = resolveBaseURL().replace(/\/$/, "");
 
-// ---- shared models (mirror the backend camelCase JSON) ----
-
 export interface Session {
   ID: number;
   StartedAt: string;
@@ -67,18 +55,12 @@ export interface Session {
   Active: boolean;
 }
 
-export interface SessionSummary {
-  ID: number;
-  StartedAt: string;
-  EndedAt: string | null;
-  Active: boolean;
+export interface SessionSummary extends Session {
   Songs: number;
   Done: number;
   Guests: number;
   Owner: string;
 }
-
-// ---- login identity ----
 
 export interface AuthUser {
   ID: number;
@@ -92,7 +74,6 @@ interface Auth {
   user: AuthUser;
 }
 
-// The login token is persisted so a desktop restart keeps the user signed in.
 const AUTH_STORE = "orpheus.auth";
 
 function loadAuth(): Auth | null {
@@ -106,11 +87,7 @@ function loadAuth(): Auth | null {
 
 let auth: Auth | null = loadAuth();
 
-export function getAuth(): Auth | null {
-  return auth;
-}
-
-export function setAuth(next: Auth | null): void {
+function setAuth(next: Auth | null): void {
   auth = next;
   try {
     if (next) localStorage.setItem(AUTH_STORE, JSON.stringify(next));
@@ -118,10 +95,6 @@ export function setAuth(next: Auth | null): void {
   } catch {
     /* storage unavailable */
   }
-}
-
-export function clearAuth(): void {
-  setAuth(null);
 }
 
 interface RawUser {
@@ -140,7 +113,6 @@ function mapUser(raw: RawUser): AuthUser {
   };
 }
 
-// ApiError carries the HTTP status so callers can react to 401/403.
 export class ApiError extends Error {
   readonly status: number;
   constructor(message: string, status: number) {
@@ -149,26 +121,25 @@ export class ApiError extends Error {
   }
 }
 
-export interface VideoCandidate {
-  VideoID: string;
-  Title: string;
-  Channel: string;
-  ThumbnailURL: string;
-  Duration: number;
-  IsKaraoke: boolean;
-  KaraokeScore: number;
-}
-
-export interface TrackMetadata {
-  Title: string;
-  Artist: string;
-  Album: string;
-  ArtworkURL: string;
-}
-
 export interface SearchResult {
-  Candidate: VideoCandidate;
-  Metadata: TrackMetadata;
+  videoId: string;
+  title: string;
+  channel: string;
+  thumbnailUrl: string;
+  durationSecs: number;
+  isKaraoke: boolean;
+  artist?: string;
+  artworkUrl?: string;
+}
+
+export interface AddInput {
+  videoId: string;
+  title: string;
+  artist: string;
+  artworkUrl: string;
+  singerName: string;
+  guestId?: number;
+  companionGuestIds?: number[];
 }
 
 export interface LeaderboardEntry {
@@ -179,111 +150,13 @@ export interface LeaderboardEntry {
 }
 
 export interface Guest {
-  ID: number;
-  Name: string;
-  DeviceUUID: string;
-  CreatedAt: string;
-}
-
-interface RawGuest {
   id: number;
   name: string;
-  deviceUuid: string;
-  createdAt: string;
 }
-
-export function mapGuest(raw: RawGuest): Guest {
-  return {
-    ID: raw.id,
-    Name: raw.name,
-    DeviceUUID: raw.deviceUuid,
-    CreatedAt: raw.createdAt,
-  };
-}
-
-export class AddInput {
-  VideoID = "";
-  Title = "";
-  Artist = "";
-  ArtworkURL = "";
-  SingerName = "";
-  // Set when the host attributes the song to a guest already in the session.
-  GuestID: number | null = null;
-  // The other guests sharing the song; empty for a solo performance.
-  CompanionGuestIDs: number[] = [];
-  constructor(source: Partial<AddInput> = {}) {
-    Object.assign(this, source);
-  }
-}
-
-export interface Settings {
-  GapSeconds: number;
-  CountdownSeconds: number;
-  PreloadCount: number;
-  EndTrimSeconds: number;
-  DisplayMode: string;
-  IconChoice: string;
-  Locale: string;
-}
-
-// Settings is exported as a value too so existing callers can `new Settings(..)`.
-export const Settings = class {
-  constructor(source: Partial<Settings> = {}) {
-    Object.assign(this, getStoredSettings(), source);
-  }
-} as unknown as { new (source?: Partial<Settings>): Settings };
-
-// ---- raw backend payloads ----
-
-interface RawSearchResult {
-  videoId: string;
-  title: string;
-  channel: string;
-  thumbnailUrl: string;
-  durationSecs: number;
-  isKaraoke: boolean;
-  karaokeScore: number;
-  artist?: string;
-  album?: string;
-  artworkUrl?: string;
-}
-
-function mapSearchResult(raw: RawSearchResult): SearchResult {
-  return {
-    Candidate: {
-      VideoID: raw.videoId,
-      Title: raw.title,
-      Channel: raw.channel,
-      ThumbnailURL: raw.thumbnailUrl,
-      Duration: raw.durationSecs * 1e9,
-      IsKaraoke: raw.isKaraoke,
-      KaraokeScore: raw.karaokeScore,
-    },
-    Metadata: {
-      Title: raw.title,
-      Artist: raw.artist ?? "",
-      Album: raw.album ?? "",
-      ArtworkURL: raw.artworkUrl ?? "",
-    },
-  };
-}
-
-// ---- active session credentials (shared across windows via the Go host) ----
 
 let creds: HostSession | null = null;
 
-// The host session is persisted so a desktop restart keeps the open session for
-// this device (the localStorage entry is the device's identity) instead of
-// spinning up a new one.
 const HOST_SESSION_STORE = "orpheus.hostSession";
-
-function storeHost(h: HostSession): void {
-  try {
-    localStorage.setItem(HOST_SESSION_STORE, JSON.stringify(h));
-  } catch {
-    /* storage unavailable — fall back to in-memory only */
-  }
-}
 
 function loadHost(): HostSession | null {
   try {
@@ -298,26 +171,25 @@ export function activeCreds(): HostSession | null {
   return creds;
 }
 
-// accessToken is the credential session-scoped REST and SSE calls present: the
-// session's own host token when this device holds one, otherwise the login
-// token, which the backend also accepts for the session's owner (or an admin).
 export function accessToken(): string {
   return creds?.hostToken || creds?.sessionToken || auth?.token || "";
 }
 
-// setCreds persists by default — the stored entry is the device's identity.
-// A session opened from the lobby is run-only instead, so the device keeps
-// hosting (and remembering) the session it created.
-function setCreds(next: HostSession | null, persist = true) {
-  creds = next;
-  if (!persist) return;
-  if (next) storeHost(next);
-  else {
-    try {
-      localStorage.removeItem(HOST_SESSION_STORE);
-    } catch {
-      /* ignore */
-    }
+// Opening another session must not overwrite this device's saved host token.
+function rememberHost(host: HostSession | null): void {
+  try {
+    if (host) localStorage.setItem(HOST_SESSION_STORE, JSON.stringify(host));
+    else localStorage.removeItem(HOST_SESSION_STORE);
+  } catch {
+    /* Storage can be unavailable in a private webview. */
+  }
+}
+
+async function forgetSession(id: number) {
+  if (loadHost()?.sessionId === id) rememberHost(null);
+  if (creds?.sessionId === id) {
+    creds = null;
+    await WailsApp.ClearHostSession().catch(() => {});
   }
 }
 
@@ -325,22 +197,18 @@ export function sseURL(sessionID: number, token: string): string {
   return `${API_BASE_URL}/sessions/${sessionID}/events?access_token=${encodeURIComponent(token)}`;
 }
 
-// ---- fetch helpers ----
-
-// `auth: true` sends the login token; `bearer` overrides both for a one-off
-// host-token call. Without either, the active session's own credential is used.
 async function request<T>(
   path: string,
-  init: RequestInit & { auth?: boolean; bearer?: string } = {},
+  { auth: useLogin, ...init }: RequestInit & { auth?: boolean } = {},
 ): Promise<T> {
   const headers = new Headers(init.headers);
-  const bearer = init.bearer ?? (init.auth ? auth?.token : accessToken());
+  const bearer = useLogin ? auth?.token : accessToken();
   if (bearer) headers.set("Authorization", `Bearer ${bearer}`);
   if (init.body) headers.set("Content-Type", "application/json");
 
   const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
   if (!res.ok) {
-    if (res.status === 401 && init.auth) clearAuth();
+    if (res.status === 401 && useLogin) setAuth(null);
     throw new ApiError(
       `${init.method ?? "GET"} ${path} failed: ${res.status}`,
       res.status,
@@ -358,11 +226,11 @@ function requireSession(): HostSession {
   return creds;
 }
 
-async function getSession(id: number): Promise<Session> {
-  return mapSession(await request<RawSession>(`/sessions/${id}`));
+async function getSession(id: number, useLogin = false): Promise<Session> {
+  return mapSession(
+    await request<RawSession>(`/sessions/${id}`, { auth: useLogin }),
+  );
 }
-
-// ---- App facade: cloud (fetch) + native (Wails) under one surface ----
 
 export interface BackendHealth {
   status: string;
@@ -371,111 +239,89 @@ export interface BackendHealth {
   version: string;
 }
 
+let embedBase: Promise<string> | undefined;
+
 export const App = {
-  // native passthroughs
-  EmbedBaseURL: () => WailsApp.EmbedBaseURL(),
+  EmbedBaseURL: () => (embedBase ??= WailsApp.EmbedBaseURL().catch(() => "")),
   OSTTracks: () => WailsApp.OSTTracks(),
   Version: () => WailsApp.Version(),
   ApplyDisplayMode: (mode: string) => WailsApp.ApplyDisplayMode(mode),
 
-  // backend status probe for the Settings → Status view
   Health: async (): Promise<BackendHealth> => {
     const res = await fetch(`${API_BASE_URL}/healthz`);
     if (!res.ok) throw new Error(`healthz ${res.status}`);
     return (await res.json()) as BackendHealth;
   },
 
-  // settings live in localStorage; only the icon swap is native
-  GetSettings: async (): Promise<Settings> => getStoredSettings(),
   SaveSettings: async (next: Settings): Promise<Settings> => {
     const saved = storeSettings(next);
     await WailsApp.ApplyIcon(saved.IconChoice);
     return saved;
   },
-  SetAppIcon: async (choice: string): Promise<Settings> => {
-    const saved = storeSettings({ ...getStoredSettings(), IconChoice: choice });
-    await WailsApp.ApplyIcon(choice);
-    return saved;
-  },
-  ApplyStoredIcon: async (): Promise<void> => {
-    await WailsApp.ApplyIcon(getStoredSettings().IconChoice);
-  },
+  SetAppIcon: (choice: string) =>
+    App.SaveSettings({ ...getStoredSettings(), IconChoice: choice }),
+  ApplyStoredIcon: () => WailsApp.ApplyIcon(getStoredSettings().IconChoice),
 
-  // cloud session lifecycle
-  // AdoptSession reuses an existing open session (in-process or persisted) for
-  // this device; it never creates one. Returns null when nothing is open.
   AdoptSession: async (): Promise<Session | null> => {
-    // 1. Reuse the in-memory session shared across windows in this process.
-    const existing = await WailsApp.HostSession().catch(
-      () => new HostSession({ sessionId: 0 }),
-    );
-    if (existing.sessionId > 0) {
-      setCreds(existing);
-      return getSession(existing.sessionId);
-    }
-    // 2. Reuse a persisted session for this device if it is still open.
-    const stored = loadHost();
-    if (stored && stored.sessionId > 0) {
-      setCreds(stored);
-      try {
-        const sess = await getSession(stored.sessionId);
-        if (sess.Active) {
-          await WailsApp.SetHostSession(new HostSession(stored)).catch(
-            () => {},
-          );
-          return sess;
+    const current = await WailsApp.HostSession().catch(() => null);
+    const host = current?.sessionId ? current : loadHost();
+    if (!host?.sessionId) return null;
+    creds = host;
+    try {
+      const session = await getSession(host.sessionId);
+      if (session.Active) {
+        if (!current?.sessionId) {
+          await WailsApp.SetHostSession(host).catch(() => {});
         }
-      } catch {
-        /* stored session is gone — clear the dead credentials */
+        return session;
       }
-      setCreds(null);
+    } catch (error) {
+      if (
+        !(error instanceof ApiError && [401, 403, 404].includes(error.status))
+      ) {
+        throw error;
+      }
     }
+    await forgetSession(host.sessionId);
     return null;
   },
   StartSession: async (): Promise<Session> => {
     const adopted = await App.AdoptSession();
     if (adopted) return adopted;
-    // No open session for this device: create a new one.
     const fresh = await request<HostSession>("/sessions", {
       method: "POST",
       auth: true,
       body: JSON.stringify({ locale: getStoredSettings().Locale }),
     });
-    setCreds(fresh);
-    await WailsApp.SetHostSession(new HostSession(fresh)).catch(() => {});
+    creds = new HostSession(fresh);
+    rememberHost(creds);
+    await WailsApp.SetHostSession(creds).catch(() => {});
     return getSession(fresh.sessionId);
   },
-  // OpenSession switches the desktop to a session this user already owns. The
-  // login token is enough for its owner (or an admin), so no host token is
-  // needed. The switch is replaced in-process and in the Go host session (so
-  // every window follows) but is never persisted: the device keeps remembering
-  // the session it created across restarts.
   OpenSession: async (id: number): Promise<Session> => {
-    const held = new HostSession({ sessionId: id });
-    setCreds(held, false);
-    await WailsApp.SetHostSession(held).catch(() => {});
-    return getSession(id);
+    const session = await getSession(id, true);
+    if (!session.Active) throw new Error("Session ended");
+    const stored = loadHost();
+    creds =
+      stored?.sessionId === id ? stored : new HostSession({ sessionId: id });
+    await WailsApp.SetHostSession(creds).catch(() => {});
+    return session;
   },
   ActiveSession: async (): Promise<Session> => {
     const held = await WailsApp.HostSession();
     if (held.sessionId <= 0) throw new Error("no active cloud session");
-    setCreds(held);
+    creds = held;
     return getSession(held.sessionId);
   },
   EndSession: async (id: number): Promise<Session> => {
-    // The login token closes any session the user owns (or any session, for an
-    // admin).
-    const sess = mapSession(
+    const session = mapSession(
       await request<RawSession>(`/sessions/${id}/end`, {
         method: "POST",
         auth: true,
       }),
     );
-    if (creds?.sessionId === id) {
-      setCreds(null);
-      await WailsApp.ClearHostSession().catch(() => {});
-    }
-    return sess;
+    await forgetSession(id);
+    return session;
   },
   ListSessions: async (limit?: number): Promise<SessionSummary[]> => {
     const path = limit ? `/sessions?limit=${limit}` : "/sessions";
@@ -484,11 +330,6 @@ export const App = {
     });
     return (page.sessions ?? []).map(mapSummary);
   },
-  // The cloud API has no session reactivation; "restart" ensures an active
-  // session and resumes playback against it (see Sessions.tsx).
-  RestartSession: async (): Promise<Session> => App.StartSession(),
-
-  // queue
   QueueList: async (sessionID: number): Promise<QueueItem[]> => {
     const body = await request<{ items: RawQueueItem[] }>(
       `/sessions/${sessionID}/queue`,
@@ -496,10 +337,10 @@ export const App = {
     return (body.items ?? []).map(mapQueueItem);
   },
   ListGuests: async (sessionID: number): Promise<Guest[]> => {
-    const body = await request<{ guests: RawGuest[] }>(
+    const body = await request<{ guests: Guest[] }>(
       `/sessions/${sessionID}/guests`,
     );
-    return (body.guests ?? []).map(mapGuest);
+    return body.guests ?? [];
   },
   AddToQueue: async (
     sessionID: number,
@@ -507,17 +348,7 @@ export const App = {
   ): Promise<QueueItem> => {
     const raw = await request<RawQueueItem>(`/sessions/${sessionID}/queue`, {
       method: "POST",
-      body: JSON.stringify({
-        videoId: input.VideoID,
-        title: input.Title,
-        artist: input.Artist,
-        artworkUrl: input.ArtworkURL,
-        singerName: input.SingerName,
-        ...(input.GuestID !== null ? { guestId: input.GuestID } : {}),
-        ...(input.CompanionGuestIDs.length > 0
-          ? { companionGuestIds: input.CompanionGuestIDs }
-          : {}),
-      }),
+      body: JSON.stringify(input),
     });
     return mapQueueItem(raw);
   },
@@ -536,12 +367,13 @@ export const App = {
       method: "DELETE",
     });
   },
-  // Host queue controls. "done" has no dedicated endpoint; a finished song is
-  // marked done by recording its score, so an un-scored finish is skipped.
-  SetQueueStatus: async (id: number, status: string): Promise<void> => {
+  SetQueueStatus: async (
+    id: number,
+    status: QueueStatus.StatusPlaying | QueueStatus.StatusSkipped,
+  ): Promise<void> => {
     const s = requireSession();
-    const verb = status === QueueStatus.StatusPlaying ? "play" : "skip";
-    await request<void>(`/sessions/${s.sessionId}/queue/${id}/${verb}`, {
+    const action = status === QueueStatus.StatusPlaying ? "play" : "skip";
+    await request<void>(`/sessions/${s.sessionId}/queue/${id}/${action}`, {
       method: "POST",
     });
   },
@@ -570,14 +402,13 @@ export const App = {
   },
 
   Search: async (query: string, limit: number): Promise<SearchResult[]> => {
-    const body = await request<{ results: RawSearchResult[] }>(
+    const body = await request<{ results: SearchResult[] }>(
       `/search?q=${encodeURIComponent(query)}&limit=${limit}`,
       { auth: true },
     );
-    return (body.results ?? []).map(mapSearchResult);
+    return body.results ?? [];
   },
 
-  // ---- auth ----
   Login: async (username: string, password: string): Promise<AuthUser> => {
     const res = await request<{ token: string; user: RawUser }>("/auth/login", {
       method: "POST",
@@ -594,8 +425,6 @@ export const App = {
       setAuth(null);
     }
   },
-  // Me returns the current user, or null when no token is stored. A rejected
-  // token clears the stored auth and also returns null.
   Me: async (): Promise<AuthUser | null> => {
     if (!auth?.token) return null;
     try {
@@ -638,11 +467,7 @@ function mapSession(raw: RawSession): Session {
   };
 }
 
-interface RawSessionSummary {
-  id: number;
-  startedAt: string;
-  endedAt?: string | null;
-  active: boolean;
+interface RawSessionSummary extends RawSession {
   songCount: number;
   doneCount: number;
   guestCount: number;
@@ -658,34 +483,10 @@ interface RawLeaderboardEntry {
 
 function mapSummary(raw: RawSessionSummary): SessionSummary {
   return {
-    ID: raw.id,
-    StartedAt: raw.startedAt,
-    EndedAt: raw.endedAt ?? null,
-    Active: raw.active,
+    ...mapSession(raw),
     Songs: raw.songCount,
     Done: raw.doneCount,
     Guests: raw.guestCount,
     Owner: raw.owner ?? "",
   };
-}
-
-// ---- presentation helpers (unchanged behaviour) ----
-
-export function resultArtwork(r: SearchResult): string {
-  return r.Metadata.ArtworkURL || r.Candidate.ThumbnailURL;
-}
-
-export function resultTitle(r: SearchResult): string {
-  return r.Metadata.Title || r.Candidate.Title;
-}
-
-export function resultArtist(r: SearchResult): string {
-  return r.Metadata.Artist || r.Candidate.Channel;
-}
-
-export function formatDuration(ns: number): string {
-  const total = Math.max(0, Math.round(ns / 1e9));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${s.toString().padStart(2, "0")}`;
 }

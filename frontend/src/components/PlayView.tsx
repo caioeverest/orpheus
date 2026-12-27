@@ -17,7 +17,7 @@ import Button from "./ui/Button";
 
 interface Props {
   items: QueueItem[];
-  settings: Settings | null;
+  settings: Settings;
   showControls?: boolean;
 }
 
@@ -29,9 +29,6 @@ export default function PlayView({
   const t = useT();
   const pb = usePlayback(items, settings);
 
-  // Developer rollout only: jump straight into the play-surface overlays without
-  // finishing a real queue. Cmd/Ctrl+Shift+S = score reveal, Cmd/Ctrl+Shift+B =
-  // end scoreboard. A small DevScreenNav panel exposes the same controls.
   const [devScreen, setDevScreen] = useState<DevScreen>("none");
   const [devScore, setDevScore] = useState(88);
   useEffect(() => {

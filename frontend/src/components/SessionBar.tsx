@@ -9,7 +9,7 @@ const isMac =
   /Mac/i.test(navigator.platform || navigator.userAgent);
 
 interface Props {
-  session: Session | null;
+  session: Session;
   view: "manage" | "play";
   onToggleView: () => void;
   onOpenLounge: () => void;
@@ -34,7 +34,7 @@ export default function SessionBar({
   onLogout,
 }: Props) {
   const t = useT();
-  const started = session ? new Date(session.StartedAt) : null;
+  const started = new Date(session.StartedAt);
 
   return (
     <header
@@ -46,34 +46,26 @@ export default function SessionBar({
         <span className="text-xs text-neutral-400">{t("app.karaoke")}</span>
       </div>
 
-      {started && (
-        <span className="hidden min-w-0 truncate px-4 text-xs text-neutral-400 md:block">
-          {t("session.line", {
-            id: session?.ID ?? 0,
-            time: started.toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
-          })}
-        </span>
-      )}
+      <span className="hidden min-w-0 truncate px-4 text-xs text-neutral-400 md:block">
+        {t("session.line", {
+          id: session.ID,
+          time: started.toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        })}
+      </span>
 
       <div className="flex shrink-0 items-center gap-2">
         <Button onClick={onOpenLounge}>{t("nav.lounge")}</Button>
         <Button variant="primary" onClick={onToggleView}>
           {view === "manage" ? t("nav.play") : t("nav.manage")}
         </Button>
-        {onShowQR && (
-          <Button onClick={onShowQR} disabled={!session}>
-            {t("nav.invite")}
-          </Button>
-        )}
-        <Button onClick={onShowLeaderboard} disabled={!session}>
-          {t("nav.leaderboard")}
-        </Button>
+        {onShowQR && <Button onClick={onShowQR}>{t("nav.invite")}</Button>}
+        <Button onClick={onShowLeaderboard}>{t("nav.leaderboard")}</Button>
         <Button onClick={onOpenSessions}>{t("nav.sessions")}</Button>
         <Button onClick={onOpenSettings}>{t("nav.settings")}</Button>
-        <Button variant="danger" onClick={onEndSession} disabled={!session}>
+        <Button variant="danger" onClick={onEndSession}>
           {t("nav.endSession")}
         </Button>
         <Button variant="subtle" onClick={onLogout}>

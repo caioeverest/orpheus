@@ -1,13 +1,6 @@
 import { App } from "./api";
 
-// Intermission tracks are served by the local embed server (see internal/embed).
-let basePromise: Promise<string> | null = null;
 let listPromise: Promise<string[]> | null = null;
-
-function base(): Promise<string> {
-  if (!basePromise) basePromise = App.EmbedBaseURL().catch(() => "");
-  return basePromise;
-}
 
 function list(): Promise<string[]> {
   if (!listPromise) {
@@ -26,7 +19,7 @@ export class OstPlayer {
   }
 
   async playRandom(seconds: number): Promise<void> {
-    const b = await base();
+    const b = await App.EmbedBaseURL();
     if (!b) return;
     const tracks = await list();
     if (tracks.length === 0) return;

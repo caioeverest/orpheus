@@ -1,29 +1,16 @@
 import { useState } from "react";
-import {
-  App,
-  formatDuration,
-  resultArtist,
-  resultArtwork,
-  resultTitle,
-  type Guest,
-  type SearchResult,
-} from "../lib/api";
+import { App, type AddInput, type SearchResult } from "../lib/api";
+import { formatTime } from "../lib/format";
 import { useT } from "../lib/i18n";
 import AddSingersModal from "./AddSingersModal";
 import Button from "./ui/Button";
 
 interface Props {
-  onAdd: (
-    result: SearchResult,
-    singer: string,
-    leadGuestId: number | null,
-    companionIDs: number[],
-  ) => Promise<void>;
-  guests: Guest[];
-  onFocusGuests: () => void;
+  onAdd: (input: AddInput) => Promise<void>;
+  sessionID: number;
 }
 
-export default function SearchPanel({ onAdd, guests, onFocusGuests }: Props) {
+export default function SearchPanel({ onAdd, sessionID }: Props) {
   const t = useT();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -39,10 +26,7 @@ export default function SearchPanel({ onAdd, guests, onFocusGuests }: Props) {
     setError(false);
     setSearched(q);
     App.Search(q, 24)
-      .then((r) => {
-        setResults(r);
-        setError(false);
-      })
+      .then(setResults)
       .catch((e) => {
         console.error(e);
         setResults([]);
@@ -50,8 +34,6 @@ export default function SearchPanel({ onAdd, guests, onFocusGuests }: Props) {
       })
       .finally(() => setLoading(false));
   };
-
-  const q = searched.trim();
 
   return (
     <section className="flex h-full min-h-0 flex-col gap-4 rounded-3xl border border-white/10 bg-white/[0.03] p-4">
@@ -98,18 +80,18 @@ export default function SearchPanel({ onAdd, guests, onFocusGuests }: Props) {
         )}
         {!error && results.length === 0 && searched !== "" && !loading && (
           <p className="px-2 py-8 text-center text-sm text-neutral-500">
-            {t("search.noResults", { query: q })}
+            {t("search.noResults", { query: searched })}
           </p>
         )}
         {results.map((r) => {
-          const id = r.Candidate.VideoID;
+          const id = r.videoId;
           return (
             <div
               key={id}
               className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-3 transition hover:bg-white/10"
             >
               <img
-                src={resultArtwork(r)}
+                src={r.artworkUrl || r.thumbnailUrl}
                 alt=""
                 referrerPolicy="no-referrer"
                 onError={(e) => {
@@ -119,26 +101,18 @@ export default function SearchPanel({ onAdd, guests, onFocusGuests }: Props) {
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <p className="truncate text-sm font-medium">
-                    {resultTitle(r)}
-                  </p>
-                  {r.Candidate.IsKaraoke && (
+                  <p className="truncate text-sm font-medium">{r.title}</p>
+                  {r.isKaraoke && (
                     <span className="flex-none rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium tracking-wide text-emerald-300 uppercase">
                       {t("search.karaoke")}
                     </span>
                   )}
                 </div>
                 <p className="truncate text-xs text-neutral-400">
-                  {resultArtist(r)} · {formatDuration(r.Candidate.Duration)}
+                  {r.artist || r.channel} · {formatTime(r.durationSecs)}
                 </p>
               </div>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  onFocusGuests();
-                  setPending(r);
-                }}
-              >
+              <Button variant="primary" onClick={() => setPending(r)}>
                 {t("search.add")}
               </Button>
             </div>
@@ -149,11 +123,9 @@ export default function SearchPanel({ onAdd, guests, onFocusGuests }: Props) {
       {pending && (
         <AddSingersModal
           result={pending}
-          guests={guests}
+          sessionID={sessionID}
           onClose={() => setPending(null)}
-          onConfirm={(leadName, leadGuestId, companionIDs) =>
-            onAdd(pending, leadName, leadGuestId, companionIDs)
-          }
+          onConfirm={onAdd}
         />
       )}
     </section>

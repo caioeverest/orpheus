@@ -1,24 +1,20 @@
 import { useEffect, useState } from "react";
 import { App, type SessionSummary } from "../lib/api";
+import { formatSessionDate } from "../lib/format";
 import { useT } from "../lib/i18n";
 import Button from "./ui/Button";
 
 interface Props {
+  currentID: number;
   onClose: () => void;
-  onRestarted: () => void;
+  onOpen: (id: number) => Promise<void>;
+  onEnd: () => Promise<void>;
 }
 
-function fmtDate(value: SessionSummary["StartedAt"]): string {
-  const d = new Date(value as unknown as string);
-  return Number.isNaN(d.getTime())
-    ? ""
-    : d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-}
-
-export default function Sessions({ onClose, onRestarted }: Props) {
+export default function Sessions({ currentID, onClose, onOpen, onEnd }: Props) {
   const t = useT();
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
-  const [busy, setBusy] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const load = () => {
     App.ListSessions()
@@ -28,27 +24,20 @@ export default function Sessions({ onClose, onRestarted }: Props) {
 
   useEffect(load, []);
 
-  const restart = async (id: number) => {
-    setBusy(id);
-    try {
-      await App.RestartSession();
-      onRestarted();
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const end = async (id: number) => {
-    setBusy(id);
+    setBusy(true);
     try {
-      await App.EndSession(id);
-      load();
-    } catch (e) {
-      console.error(e);
+      if (id === currentID) {
+        await onEnd();
+        onClose();
+      } else {
+        await App.EndSession(id);
+        load();
+      }
+    } catch (error) {
+      console.error(error);
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
@@ -82,7 +71,7 @@ export default function Sessions({ onClose, onRestarted }: Props) {
                 >
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span className="flex items-center gap-2 text-sm text-neutral-100">
-                      {fmtDate(s.StartedAt)}
+                      {formatSessionDate(s.StartedAt)}
                       {s.Active && (
                         <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] tracking-wide text-emerald-300 uppercase">
                           {t("sessions.active")}
@@ -94,15 +83,19 @@ export default function Sessions({ onClose, onRestarted }: Props) {
                       {t("queue.count", { count: s.Songs })}
                     </span>
                   </div>
-                  <Button
-                    variant="primary"
-                    onClick={() => restart(s.ID)}
-                    disabled={busy !== null}
-                  >
-                    {t("sessions.restart")}
-                  </Button>
+                  {s.Active && s.ID !== currentID && (
+                    <Button
+                      disabled={busy}
+                      onClick={() => {
+                        onClose();
+                        void onOpen(s.ID);
+                      }}
+                    >
+                      {t("lounge.open")}
+                    </Button>
+                  )}
                   {s.Active && (
-                    <Button onClick={() => end(s.ID)} disabled={busy !== null}>
+                    <Button onClick={() => end(s.ID)} disabled={busy}>
                       {t("sessions.end")}
                     </Button>
                   )}
@@ -110,8 +103,6 @@ export default function Sessions({ onClose, onRestarted }: Props) {
               ))}
             </ul>
           ))}
-
-        <p className="text-xs text-neutral-500">{t("sessions.restartHint")}</p>
       </div>
     </div>
   );

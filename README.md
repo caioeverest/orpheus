@@ -90,9 +90,9 @@ connected.
 
 ### Sessions
 
-Each time you sign in, Orpheus starts a fresh session with its own scoreboard.
-Open **Sessions** to see your past nights and **Restart** one to play it again.
-Admins see every session, with an owner column, and can end anyone's.
+Orpheus resumes the open session saved on this device. From the **Lounge**,
+you can start a session or open one that's still active. **Sessions** shows
+your history. Admins can see and end sessions across accounts.
 
 ---
 

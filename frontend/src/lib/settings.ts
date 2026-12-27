@@ -1,11 +1,16 @@
-// Player/UI settings used to live in the embedded backend's SQLite store. With
-// the cloud-thin player they are host-local presentation prefs, so they live in
-// localStorage alongside micPrefs/scoringPrefs.
-import type { Settings } from "./api";
+export interface Settings {
+  GapSeconds: number;
+  CountdownSeconds: number;
+  PreloadCount: number;
+  EndTrimSeconds: number;
+  DisplayMode: string;
+  IconChoice: string;
+  Locale: string;
+}
 
 const KEY = "orpheus.settings";
 
-const DEFAULTS: Settings = {
+export const DEFAULTS: Readonly<Settings> = {
   GapSeconds: 20,
   CountdownSeconds: 10,
   PreloadCount: 3,

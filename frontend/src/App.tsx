@@ -1,20 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   activeCreds,
-  AddInput,
+  type AddInput,
   ApiError,
   App,
-  resultArtist,
-  resultArtwork,
-  resultTitle,
   type AuthUser,
-  type Guest,
   type LeaderboardEntry,
   type QueueItem,
-  type SearchResult,
   type Session,
   type Settings,
 } from "./lib/api";
+import { getStoredSettings } from "./lib/settings";
 import { useSessionEvents } from "./lib/useSessionEvents";
 import LoginScreen from "./components/LoginScreen";
 import SessionQR from "./components/SessionQR";
@@ -39,8 +35,7 @@ function AppView() {
   const [session, setSession] = useState<Session | null>(null);
   const [sessionChecked, setSessionChecked] = useState(false);
   const [queue, setQueue] = useState<QueueItem[]>([]);
-  const [guests, setGuests] = useState<Guest[]>([]);
-  const [settings, setSettings] = useState<Settings | null>(null);
+  const [settings, setSettings] = useState(getStoredSettings);
   const [showSettings, setShowSettings] = useState(false);
   const [showSessions, setShowSessions] = useState(false);
   const [view, setView] = useState<View>("manage");
@@ -51,103 +46,40 @@ function AppView() {
   );
   const [qrURL, setQRURL] = useState("");
   const [showQR, setShowQR] = useState(false);
-  // The lounge is reachable while a session runs, so the host can step out to
-  // the overview without ending the night.
   const [showLounge, setShowLounge] = useState(false);
 
-  const adoptSession = useCallback(async () => {
+  const loadSession = useCallback(async (pending: Promise<Session | null>) => {
     try {
-      const s = await App.AdoptSession();
-      if (s) {
-        setSession(s);
-        setQRURL(activeCreds()?.qrUrl ?? "");
-        setQueue(await App.QueueList(s.ID));
-        setShowLounge(false);
-      } else {
-        setSession(null);
-        setQueue([]);
-      }
+      const next = await pending;
+      setSession(next);
+      setQueue([]);
+      setQRURL(activeCreds()?.qrUrl ?? "");
+      setView("manage");
+      setShowLounge(false);
+      if (next) setQueue(await App.QueueList(next.ID));
     } catch (e) {
-      // A rejected login token drops back to the sign-in screen.
       if (e instanceof ApiError && e.status === 401) {
         setUser(null);
         setSession(null);
-        return;
-      }
-      console.error(e);
+      } else console.error(e);
     } finally {
       setSessionChecked(true);
     }
   }, []);
 
-  const startSession = useCallback(async () => {
-    try {
-      const s = await App.StartSession();
-      setSession(s);
-      setQRURL(activeCreds()?.qrUrl ?? "");
-      setQueue(await App.QueueList(s.ID));
-      setView("manage");
-      setShowLounge(false);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        setUser(null);
-        setSession(null);
-        return;
-      }
-      console.error(e);
-    } finally {
-      setSessionChecked(true);
-    }
-  }, []);
-
-  // openSession enters a night straight from the lounge: the login token is
-  // enough for the owner (or an admin), so no host token is needed.
-  const openSession = useCallback(async (id: number) => {
-    try {
-      const s = await App.OpenSession(id);
-      setSession(s);
-      setQRURL(activeCreds()?.qrUrl ?? "");
-      setQueue(await App.QueueList(s.ID));
-      setView("manage");
-      setShowLounge(false);
-    } catch (e) {
-      console.error(e);
-    }
-  }, []);
-
-  // Guests already on their phones are the ones a song can be attributed to,
-  // so the picker refreshes whenever the session changes or the host asks.
-  const reloadGuests = useCallback(() => {
-    if (!session) {
-      setGuests([]);
-      return;
-    }
-    App.ListGuests(session.ID)
-      .then(setGuests)
-      .catch((e) => console.error(e));
-  }, [session]);
-
-  useEffect(() => {
-    reloadGuests();
-  }, [reloadGuests]);
+  const openSession = (id: number) => loadSession(App.OpenSession(id));
 
   const handleLogout = useCallback(async () => {
     await App.Logout().catch(() => {});
     setUser(null);
     setSession(null);
+    setSessionChecked(false);
+    setQueue([]);
   }, []);
 
-  // Settings live in localStorage and must not depend on the cloud session, so
-  // the panel still opens when the backend is unreachable.
   useEffect(() => {
-    App.GetSettings()
-      .then(setSettings)
-      .catch((e) => console.error(e));
     App.ApplyStoredIcon().catch(() => {});
-  }, []);
 
-  // Restore a persisted login before showing anything else.
-  useEffect(() => {
     App.Me()
       .then(setUser)
       .catch((e) => console.error(e))
@@ -156,14 +88,13 @@ function AppView() {
 
   useEffect(() => {
     if (!user || user.MustChangePassword) return;
-    adoptSession();
-  }, [adoptSession, user]);
+    void loadSession(App.AdoptSession());
+  }, [loadSession, user]);
 
   useSessionEvents(session?.ID ?? null, setQueue);
 
-  const mode = settings?.DisplayMode;
+  const mode = settings.DisplayMode;
   useEffect(() => {
-    if (mode === undefined) return;
     let cancelled = false;
     setNoticeDismissed(false);
     App.ApplyDisplayMode(mode || "auto")
@@ -176,27 +107,10 @@ function AppView() {
     };
   }, [mode]);
 
-  const handleAdd = async (
-    r: SearchResult,
-    singer: string,
-    leadGuestId: number | null,
-    companionIDs: number[],
-  ) => {
-    if (!session) throw new Error("No active session — restart the session.");
-    const item = await App.AddToQueue(
-      session.ID,
-      new AddInput({
-        VideoID: r.Candidate.VideoID,
-        Title: resultTitle(r),
-        Artist: resultArtist(r),
-        ArtworkURL: resultArtwork(r),
-        SingerName: singer.trim() || "Guest",
-        GuestID: leadGuestId,
-        CompanionGuestIDs: companionIDs.filter((id) => id !== leadGuestId),
-      }),
-    );
-    // Reflect the add immediately instead of waiting for the SSE delta; the
-    // snapshot/queue.changed event dedupes by id when it arrives.
+  const handleAdd = async (input: AddInput) => {
+    if (!session) throw new Error("No active session.");
+    const item = await App.AddToQueue(session.ID, input);
+    // The SSE snapshot can arrive before the POST response.
     setQueue((prev) =>
       prev.some((q) => q.ID === item.ID) ? prev : [...prev, item],
     );
@@ -221,6 +135,7 @@ function AppView() {
       setLeaderboard(entries);
     } catch (e) {
       console.error(e);
+      return;
     }
     setSession(null);
     setQueue([]);
@@ -244,7 +159,7 @@ function AppView() {
   };
 
   const dualUnavailable =
-    settings?.DisplayMode === "dual" &&
+    settings.DisplayMode === "dual" &&
     displayMode === "single" &&
     !noticeDismissed;
 
@@ -255,9 +170,9 @@ function AppView() {
       <PlayView items={queue} settings={settings} />
     );
 
-  const locale = normalizeLocale(settings?.Locale);
+  const locale = normalizeLocale(settings.Locale);
 
-  if (!authChecked || (user && !sessionChecked)) {
+  if (!authChecked || (user && !user.MustChangePassword && !sessionChecked)) {
     return (
       <I18nProvider locale={locale}>
         <div className="flex h-full items-center justify-center" />
@@ -282,7 +197,7 @@ function AppView() {
             activeSession={session}
             onResume={() => setShowLounge(false)}
             onOpenSession={openSession}
-            onStart={startSession}
+            onStart={() => loadSession(App.StartSession())}
             onLogout={handleLogout}
           />
         ) : (
@@ -321,9 +236,9 @@ function AppView() {
                 <NowPlayingBar />
                 <main className="grid flex-1 grid-cols-1 gap-6 overflow-hidden p-6 lg:grid-cols-2">
                   <SearchPanel
+                    key={session.ID}
                     onAdd={handleAdd}
-                    guests={guests}
-                    onFocusGuests={reloadGuests}
+                    sessionID={session.ID}
                   />
                   <QueueList
                     items={queue}
@@ -340,18 +255,16 @@ function AppView() {
           <SessionQR url={qrURL} onClose={() => setShowQR(false)} />
         )}
 
-        {showSessions && (
+        {showSessions && session && (
           <Sessions
+            currentID={session.ID}
+            onOpen={openSession}
+            onEnd={handleEndSession}
             onClose={() => setShowSessions(false)}
-            onRestarted={() => {
-              setShowSessions(false);
-              setView("play");
-              void adoptSession();
-            }}
           />
         )}
 
-        {showSettings && settings && (
+        {showSettings && (
           <SettingsPanel
             settings={settings}
             onClose={() => setShowSettings(false)}

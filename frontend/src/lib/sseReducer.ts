@@ -1,7 +1,9 @@
-// Pure reducer for the session SSE stream. Kept side-effect free so it can be
-// unit tested without a DOM/EventSource: feed it the named events and assert
-// the resulting queue. The hook in useSessionEvents wires it to EventSource.
-import { mapQueueItem, QueueStatus, type QueueItem } from "./models";
+import {
+  mapQueueItem,
+  QueueStatus,
+  type QueueItem,
+  type RawQueueItem,
+} from "./models";
 
 export interface SessionState {
   items: QueueItem[];
@@ -9,8 +11,8 @@ export interface SessionState {
 
 export const initialSessionState: SessionState = { items: [] };
 
-interface RawItemPayload {
-  items?: Parameters<typeof mapQueueItem>[0][];
+export interface RawItemPayload {
+  items?: RawQueueItem[];
   item?: { id: number };
 }
 
@@ -22,9 +24,11 @@ export function applyServerEvent(
   switch (name) {
     case "snapshot":
     case "queue.changed":
-      return { items: (data.items ?? []).map(mapQueueItem) };
+      return Array.isArray(data?.items)
+        ? { items: data.items.map(mapQueueItem) }
+        : state;
     case "now.playing": {
-      const playingID = data.item?.id;
+      const playingID = data?.item?.id;
       if (playingID === undefined) return state;
       return {
         items: state.items.map((it) =>

@@ -8,8 +8,6 @@ interface Props {
   onClose: () => void;
 }
 
-// Shows the cloud session join URL as a QR code so party guests can scan it
-// with a phone camera and open the guest web app (Phase 6 target).
 export default function SessionQR({ url, onClose }: Props) {
   const t = useT();
   const [dataURL, setDataURL] = useState("");
