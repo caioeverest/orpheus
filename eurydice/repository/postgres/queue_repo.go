@@ -87,24 +87,19 @@ func (r *QueueRepo) Remove(ctx context.Context, id int64) error {
 	return nil
 }
 
-func (r *QueueRepo) SetStatus(ctx context.Context, id int64, status domain.QueueStatus) error {
-	var query string
-	switch status {
-	case domain.StatusDone, domain.StatusSkipped:
-		query = `UPDATE queue_items SET status = $1, sung_at = now() WHERE id = $2`
-	default:
-		query = `UPDATE queue_items SET status = $1 WHERE id = $2`
+func (r *QueueRepo) UpdatePlayback(
+	ctx context.Context, sessionID, id int64, status domain.QueueStatus, score *int,
+) error {
+	tag, err := r.pool.Exec(ctx, `
+  UPDATE queue_items
+  SET status = $3, score = COALESCE($4, score),
+      sung_at = CASE WHEN $3 IN ('done', 'skipped') THEN now() ELSE sung_at END
+  WHERE session_id = $1 AND id = $2`, sessionID, id, status, score)
+	if err != nil {
+		return fmt.Errorf("update playback: %w", err)
 	}
-	if _, err := r.pool.Exec(ctx, query, string(status), id); err != nil {
-		return fmt.Errorf("set status: %w", err)
-	}
-	return nil
-}
-
-func (r *QueueRepo) SetScore(ctx context.Context, id int64, score int) error {
-	if _, err := r.pool.Exec(ctx,
-		`UPDATE queue_items SET score = $1 WHERE id = $2`, score, id); err != nil {
-		return fmt.Errorf("set score: %w", err)
+	if tag.RowsAffected() == 0 {
+		return domain.ErrQueueItemNotFound
 	}
 	return nil
 }

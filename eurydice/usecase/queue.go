@@ -7,19 +7,15 @@ import (
 )
 
 type AddInput struct {
-	VideoID    string
-	Title      string
-	Artist     string
-	ArtworkURL string
-	SingerName string
-	// GuestID stamps the queuing guest, nil for host-added or desktop items.
-	GuestID *int64
-	// CompanionGuestIDs are the additional singers sharing the song.
+	VideoID           string
+	Title             string
+	Artist            string
+	ArtworkURL        string
+	SingerName        string
+	GuestID           *int64
 	CompanionGuestIDs []int64
 }
 
-// Actor is the authenticated caller acting on the queue: the host may touch
-// any item, a guest only its own pending items.
 type Actor struct {
 	IsHost  bool
 	GuestID *int64
@@ -69,28 +65,27 @@ func (m *ManageQueue) Reorder(ctx context.Context, sessionID int64, orderedIDs [
 	return nil
 }
 
-func (m *ManageQueue) Remove(ctx context.Context, id int64) error {
-	return m.mutate(ctx, id, func() error { return m.queue.Remove(ctx, id) })
+func (m *ManageQueue) UpdatePlayback(
+	ctx context.Context, sessionID, id int64, status domain.QueueStatus, score *int,
+) error {
+	if err := m.queue.UpdatePlayback(ctx, sessionID, id, status, score); err != nil {
+		return err
+	}
+	m.notifier.QueueChanged(sessionID)
+	return nil
 }
 
-func (m *ManageQueue) SetStatus(ctx context.Context, id int64, status domain.QueueStatus) error {
-	return m.mutate(ctx, id, func() error { return m.queue.SetStatus(ctx, id, status) })
-}
-
-func (m *ManageQueue) SetScore(ctx context.Context, id int64, score int) error {
-	return m.mutate(ctx, id, func() error { return m.queue.SetScore(ctx, id, score) })
-}
-
-// RemoveAs removes an item enforcing the actor's permission: host removes any,
-// a guest only its own queued item.
 func (m *ManageQueue) RemoveAs(ctx context.Context, sessionID, id int64, actor Actor) error {
 	if _, err := m.authorize(ctx, sessionID, id, actor); err != nil {
 		return err
 	}
-	return m.Remove(ctx, id)
+	if err := m.queue.Remove(ctx, id); err != nil {
+		return err
+	}
+	m.notifier.QueueChanged(sessionID)
+	return nil
 }
 
-// RenameSingerAs updates an item's singer name under the same permission rule.
 func (m *ManageQueue) RenameSingerAs(
 	ctx context.Context, sessionID, id int64, actor Actor, singer string,
 ) (domain.QueueItem, error) {
@@ -104,25 +99,6 @@ func (m *ManageQueue) RenameSingerAs(
 	}
 	m.notifier.QueueChanged(sessionID)
 	return item, nil
-}
-
-// RecordScore stores the desktop-computed score and marks the item done.
-func (m *ManageQueue) RecordScore(ctx context.Context, sessionID, id int64, score int) error {
-	item, err := m.queue.Get(ctx, id)
-	if err != nil {
-		return err
-	}
-	if item.SessionID != sessionID {
-		return domain.ErrQueueItemNotFound
-	}
-	if err := m.queue.SetScore(ctx, id, score); err != nil {
-		return err
-	}
-	if err := m.queue.SetStatus(ctx, id, domain.StatusDone); err != nil {
-		return err
-	}
-	m.notifier.QueueChanged(sessionID)
-	return nil
 }
 
 // FairShuffle reorders the queued items so the same singer does not take
@@ -150,8 +126,6 @@ func (m *ManageQueue) FairShuffle(ctx context.Context, sessionID int64) error {
 	return m.Reorder(ctx, sessionID, ordered)
 }
 
-// authorize loads the item, confirms it belongs to the session, and enforces
-// the host-any / guest-own-pending rule.
 func (m *ManageQueue) authorize(
 	ctx context.Context, sessionID, id int64, actor Actor,
 ) (domain.QueueItem, error) {
@@ -162,13 +136,7 @@ func (m *ManageQueue) authorize(
 	if item.SessionID != sessionID {
 		return domain.QueueItem{}, domain.ErrQueueItemNotFound
 	}
-	if actor.IsHost {
-		return item, nil
-	}
-	if !actor.owns(item) {
-		return domain.QueueItem{}, domain.ErrPermissionDenied
-	}
-	if item.Status != domain.StatusQueued {
+	if !actor.IsHost && (!actor.owns(item) || item.Status != domain.StatusQueued) {
 		return domain.QueueItem{}, domain.ErrPermissionDenied
 	}
 	return item, nil
@@ -196,16 +164,4 @@ func fairOrder(items []domain.QueueItem) []domain.QueueItem {
 		}
 	}
 	return out
-}
-
-func (m *ManageQueue) mutate(ctx context.Context, id int64, apply func() error) error {
-	item, err := m.queue.Get(ctx, id)
-	if err != nil {
-		return err
-	}
-	if err := apply(); err != nil {
-		return err
-	}
-	m.notifier.QueueChanged(item.SessionID)
-	return nil
 }

@@ -3,7 +3,6 @@ package handlers
 import (
 	"context"
 	"sort"
-	"strings"
 	"testing"
 	"time"
 
@@ -286,124 +285,6 @@ func (r *fakeTokenRepo) DeleteExpired(_ context.Context) error {
 		}
 	}
 	return nil
-}
-
-type fakeQueueRepo struct {
-	seq  int64
-	rows map[int64]domain.QueueItem
-}
-
-func newFakeQueueRepo() *fakeQueueRepo {
-	return &fakeQueueRepo{rows: map[int64]domain.QueueItem{}}
-}
-
-func (r *fakeQueueRepo) Add(_ context.Context, item domain.QueueItem) (domain.QueueItem, error) {
-	r.seq++
-	item.ID = r.seq
-	item.Position = len(r.rows)
-	if item.Status == "" {
-		item.Status = domain.StatusQueued
-	}
-	r.rows[item.ID] = item
-	return item, nil
-}
-
-func (r *fakeQueueRepo) Get(_ context.Context, id int64) (domain.QueueItem, error) {
-	it, ok := r.rows[id]
-	if !ok {
-		return domain.QueueItem{}, domain.ErrQueueItemNotFound
-	}
-	return it, nil
-}
-
-func (r *fakeQueueRepo) ListBySession(_ context.Context, sessionID int64) ([]domain.QueueItem, error) {
-	out := make([]domain.QueueItem, 0)
-	for _, it := range r.rows {
-		if it.SessionID == sessionID {
-			out = append(out, it)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Position != out[j].Position {
-			return out[i].Position < out[j].Position
-		}
-		return out[i].ID < out[j].ID
-	})
-	return out, nil
-}
-
-func (r *fakeQueueRepo) Reorder(_ context.Context, sessionID int64, orderedIDs []int64) error {
-	for pos, id := range orderedIDs {
-		if it, ok := r.rows[id]; ok && it.SessionID == sessionID {
-			it.Position = pos
-			r.rows[id] = it
-		}
-	}
-	return nil
-}
-
-func (r *fakeQueueRepo) Remove(_ context.Context, id int64) error {
-	delete(r.rows, id)
-	return nil
-}
-
-func (r *fakeQueueRepo) SetStatus(_ context.Context, id int64, status domain.QueueStatus) error {
-	it, ok := r.rows[id]
-	if !ok {
-		return domain.ErrQueueItemNotFound
-	}
-	it.Status = status
-	r.rows[id] = it
-	return nil
-}
-
-func (r *fakeQueueRepo) SetScore(_ context.Context, id int64, score int) error {
-	it, ok := r.rows[id]
-	if !ok {
-		return domain.ErrQueueItemNotFound
-	}
-	it.Score = &score
-	r.rows[id] = it
-	return nil
-}
-
-func (r *fakeQueueRepo) UpdateSinger(_ context.Context, id int64, singer string) error {
-	it, ok := r.rows[id]
-	if !ok {
-		return domain.ErrQueueItemNotFound
-	}
-	it.SingerName = singer
-	r.rows[id] = it
-	return nil
-}
-
-func (r *fakeQueueRepo) ResetForReplay(_ context.Context, sessionID int64) error {
-	for id, it := range r.rows {
-		if it.SessionID == sessionID {
-			it.Status = domain.StatusQueued
-			it.Score = nil
-			r.rows[id] = it
-		}
-	}
-	return nil
-}
-
-func (r *fakeQueueRepo) ClaimUnattributed(
-	_ context.Context, sessionID, guestID int64, singerName string,
-) (int64, error) {
-	var claimed int64
-	for id, it := range r.rows {
-		if it.SessionID != sessionID || it.GuestID != nil {
-			continue
-		}
-		if !strings.EqualFold(it.SingerName, singerName) {
-			continue
-		}
-		it.GuestID = &guestID
-		r.rows[id] = it
-		claimed++
-	}
-	return claimed, nil
 }
 
 type fakeGuestRepo struct {

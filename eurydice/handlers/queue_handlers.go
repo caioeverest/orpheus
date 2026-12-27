@@ -101,8 +101,6 @@ func (r *Router) appendQueue(c *gin.Context) {
 	c.JSON(http.StatusCreated, toQueueItemResponse(item))
 }
 
-// guestByID loads a guest and hides guests belonging to another session as
-// missing.
 func (r *Router) guestByID(c *gin.Context, sessionID, id int64) (domain.Guest, error) {
 	g, err := r.guests.Get(c.Request.Context(), id)
 	if err != nil {
@@ -114,9 +112,6 @@ func (r *Router) guestByID(c *gin.Context, sessionID, id int64) (domain.Guest, e
 	return g, nil
 }
 
-// companionSingers validates the extra singers sharing a song: each must belong
-// to the session, repeats and the primary singer are dropped, and no song may
-// exceed domain.MaxSingers performers.
 func (r *Router) companionSingers(
 	c *gin.Context, sessionID int64, primaryID *int64, ids []int64,
 ) ([]domain.Guest, error) {
@@ -145,7 +140,6 @@ func (r *Router) companionSingers(
 func (r *Router) patchQueueItem(c *gin.Context) {
 	id, ok := itemID(c)
 	if !ok {
-		abort(c, http.StatusBadRequest, "invalid item id")
 		return
 	}
 	var req renameRequest
@@ -169,7 +163,6 @@ func (r *Router) patchQueueItem(c *gin.Context) {
 func (r *Router) deleteQueueItem(c *gin.Context) {
 	id, ok := itemID(c)
 	if !ok {
-		abort(c, http.StatusBadRequest, "invalid item id")
 		return
 	}
 	act, err := r.actorFor(c, c.Query("deviceUuid"))
@@ -205,43 +198,27 @@ func (r *Router) shuffleQueue(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-func (r *Router) playQueueItem(c *gin.Context) {
-	r.setItemStatus(c, domain.StatusPlaying)
-}
-
-func (r *Router) skipQueueItem(c *gin.Context) {
-	r.setItemStatus(c, domain.StatusSkipped)
-}
-
-func (r *Router) setItemStatus(c *gin.Context, status domain.QueueStatus) {
-	id, ok := itemID(c)
-	if !ok {
-		abort(c, http.StatusBadRequest, "invalid item id")
-		return
+func (r *Router) updatePlayback(status domain.QueueStatus) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, ok := itemID(c)
+		if !ok {
+			return
+		}
+		var score *int
+		if status == domain.StatusDone {
+			var req scoreRequest
+			if err := c.ShouldBindJSON(&req); err != nil {
+				abort(c, http.StatusBadRequest, "invalid request body")
+				return
+			}
+			score = &req.Score
+		}
+		if err := r.queue.UpdatePlayback(c.Request.Context(), sessionIDOf(c), id, status, score); err != nil {
+			r.fail(c, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
 	}
-	if err := r.queue.SetStatus(c.Request.Context(), id, status); err != nil {
-		r.fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
-}
-
-func (r *Router) scoreQueueItem(c *gin.Context) {
-	id, ok := itemID(c)
-	if !ok {
-		abort(c, http.StatusBadRequest, "invalid item id")
-		return
-	}
-	var req scoreRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		abort(c, http.StatusBadRequest, "invalid request body")
-		return
-	}
-	if err := r.queue.RecordScore(c.Request.Context(), sessionIDOf(c), id, req.Score); err != nil {
-		r.fail(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
 }
 
 func (r *Router) actorFor(c *gin.Context, deviceUUID string) (usecase.Actor, error) {

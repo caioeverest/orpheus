@@ -8,10 +8,11 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/caioeverest/orpheus/eurydice/internal/testutil"
 	"github.com/caioeverest/orpheus/internal/domain"
 )
 
-func newTestHub(q domain.QueueRepository, _ domain.GuestRepository, s domain.SessionRepository) *Hub {
+func newTestHub(q domain.QueueRepository, s domain.SessionRepository) *Hub {
 	return NewHub(q, s, zap.NewNop())
 }
 
@@ -30,7 +31,7 @@ func recv(t *testing.T, sub *Subscription) Event {
 }
 
 func TestPublishFanOutReachesEverySubscriber(t *testing.T) {
-	h := newTestHub(&fakeQueue{}, &fakeGuests{}, &fakeSessions{})
+	h := newTestHub(testutil.NewQueue(), &fakeSessions{})
 	subs := []*Subscription{h.Subscribe(1), h.Subscribe(1), h.Subscribe(1)}
 	other := h.Subscribe(2)
 
@@ -49,7 +50,7 @@ func TestPublishFanOutReachesEverySubscriber(t *testing.T) {
 }
 
 func TestUnsubscribeStopsDeliveryAndCleansTopic(t *testing.T) {
-	h := newTestHub(&fakeQueue{}, &fakeGuests{}, &fakeSessions{})
+	h := newTestHub(testutil.NewQueue(), &fakeSessions{})
 	sub := h.Subscribe(7)
 	sub.Close()
 
@@ -69,14 +70,14 @@ func TestUnsubscribeStopsDeliveryAndCleansTopic(t *testing.T) {
 }
 
 func TestDoubleCloseIsSafe(_ *testing.T) {
-	h := newTestHub(&fakeQueue{}, &fakeGuests{}, &fakeSessions{})
+	h := newTestHub(testutil.NewQueue(), &fakeSessions{})
 	sub := h.Subscribe(1)
 	sub.Close()
 	sub.Close()
 }
 
 func TestSlowConsumerNeverBlocksFanOut(t *testing.T) {
-	h := newTestHub(&fakeQueue{}, &fakeGuests{}, &fakeSessions{})
+	h := newTestHub(testutil.NewQueue(), &fakeSessions{})
 	slow := h.Subscribe(1)
 	fast := h.Subscribe(1)
 
@@ -100,7 +101,7 @@ func TestSlowConsumerNeverBlocksFanOut(t *testing.T) {
 }
 
 func TestSubscribeCloseLeavesNoGoroutines(t *testing.T) {
-	h := newTestHub(&fakeQueue{}, &fakeGuests{}, &fakeSessions{})
+	h := newTestHub(testutil.NewQueue(), &fakeSessions{})
 	before := runtime.NumGoroutine()
 	for range 50 {
 		sub := h.Subscribe(1)
@@ -114,12 +115,11 @@ func TestSubscribeCloseLeavesNoGoroutines(t *testing.T) {
 
 func TestQueueChangedEmitsTransitionOnce(t *testing.T) {
 	guestID := int64(42)
-	q := &fakeQueue{items: []domain.QueueItem{
-		{ID: 1, SessionID: 1, Status: domain.StatusPlaying, Title: "Now"},
-		{ID: 2, SessionID: 1, Status: domain.StatusQueued, Title: "Next", SingerName: "Bob", GuestID: &guestID},
+	q := &testutil.Queue{Rows: map[int64]domain.QueueItem{
+		1: {ID: 1, SessionID: 1, Status: domain.StatusPlaying, Title: "Now"},
+		2: {ID: 2, SessionID: 1, Status: domain.StatusQueued, Title: "Next", SingerName: "Bob", GuestID: &guestID},
 	}}
-	g := &fakeGuests{guest: domain.Guest{ID: guestID, DeviceUUID: "dev-bob"}}
-	h := newTestHub(q, g, &fakeSessions{})
+	h := newTestHub(q, &fakeSessions{})
 	sub := h.Subscribe(1)
 
 	h.QueueChanged(1)
@@ -144,11 +144,11 @@ func TestQueueChangedEmitsTransitionOnce(t *testing.T) {
 }
 
 func TestSnapshotCarriesNowPlaying(t *testing.T) {
-	q := &fakeQueue{items: []domain.QueueItem{
-		{ID: 1, SessionID: 1, Status: domain.StatusDone},
-		{ID: 2, SessionID: 1, Status: domain.StatusPlaying, Title: "Singing"},
+	q := &testutil.Queue{Rows: map[int64]domain.QueueItem{
+		1: {ID: 1, SessionID: 1, Status: domain.StatusDone},
+		2: {ID: 2, SessionID: 1, Status: domain.StatusPlaying, Title: "Singing"},
 	}}
-	h := newTestHub(q, &fakeGuests{}, &fakeSessions{})
+	h := newTestHub(q, &fakeSessions{})
 
 	ev, err := h.Snapshot(context.Background(), 1)
 	if err != nil {
@@ -169,7 +169,7 @@ func TestSnapshotCarriesNowPlaying(t *testing.T) {
 func TestSessionChangedEmitsEndedWhenInactive(t *testing.T) {
 	ended := time.Now()
 	s := &fakeSessions{session: domain.Session{ID: 1, EndedAt: &ended}}
-	h := newTestHub(&fakeQueue{}, &fakeGuests{}, s)
+	h := newTestHub(testutil.NewQueue(), s)
 	sub := h.Subscribe(1)
 
 	h.SessionChanged(1)
@@ -177,50 +177,6 @@ func TestSessionChangedEmitsEndedWhenInactive(t *testing.T) {
 	if got := recv(t, sub); got.Name != EventSessionEnded {
 		t.Fatalf("event = %q, want session.ended", got.Name)
 	}
-}
-
-// --- DB-free fakes ---
-
-type fakeQueue struct{ items []domain.QueueItem }
-
-func (f *fakeQueue) Add(context.Context, domain.QueueItem) (domain.QueueItem, error) {
-	return domain.QueueItem{}, nil
-}
-
-func (f *fakeQueue) Get(context.Context, int64) (domain.QueueItem, error) {
-	return domain.QueueItem{}, nil
-}
-
-func (f *fakeQueue) ListBySession(context.Context, int64) ([]domain.QueueItem, error) {
-	return f.items, nil
-}
-func (f *fakeQueue) Reorder(context.Context, int64, []int64) error              { return nil }
-func (f *fakeQueue) Remove(context.Context, int64) error                        { return nil }
-func (f *fakeQueue) SetStatus(context.Context, int64, domain.QueueStatus) error { return nil }
-func (f *fakeQueue) SetScore(context.Context, int64, int) error                 { return nil }
-func (f *fakeQueue) UpdateSinger(context.Context, int64, string) error          { return nil }
-func (f *fakeQueue) ResetForReplay(context.Context, int64) error                { return nil }
-
-func (f *fakeQueue) ClaimUnattributed(context.Context, int64, int64, string) (int64, error) {
-	return 0, nil
-}
-
-type fakeGuests struct{ guest domain.Guest }
-
-func (f *fakeGuests) Upsert(context.Context, int64, string, string) (domain.Guest, error) {
-	return f.guest, nil
-}
-func (f *fakeGuests) Get(context.Context, int64) (domain.Guest, error) { return f.guest, nil }
-func (f *fakeGuests) Resolve(context.Context, int64, string) (domain.Guest, error) {
-	return f.guest, nil
-}
-
-func (f *fakeGuests) ListPendingItems(context.Context, int64) ([]domain.QueueItem, error) {
-	return nil, nil
-}
-
-func (f *fakeGuests) ListBySession(context.Context, int64) ([]domain.Guest, error) {
-	return nil, nil
 }
 
 type fakeSessions struct{ session domain.Session }

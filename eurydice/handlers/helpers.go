@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -27,6 +28,7 @@ func searchLimit(c *gin.Context) int {
 func itemID(c *gin.Context) (int64, bool) {
 	id, err := strconv.ParseInt(c.Param("item"), 10, 64)
 	if err != nil || id <= 0 {
+		abort(c, http.StatusBadRequest, "invalid item id")
 		return 0, false
 	}
 	return id, true

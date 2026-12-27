@@ -13,6 +13,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/caioeverest/orpheus/eurydice/config"
+	"github.com/caioeverest/orpheus/eurydice/internal/testutil"
 	"github.com/caioeverest/orpheus/eurydice/realtime"
 	"github.com/caioeverest/orpheus/eurydice/usecase"
 	"github.com/caioeverest/orpheus/internal/domain"
@@ -26,7 +27,7 @@ const (
 type harness struct {
 	engine      *gin.Engine
 	store       *fakeSessionStore
-	queue       *fakeQueueRepo
+	queue       *testutil.Queue
 	guests      *fakeGuestRepo
 	hub         *realtime.Hub
 	users       *fakeUserStore
@@ -41,7 +42,7 @@ func newHarness(t *testing.T) *harness {
 	gin.SetMode(gin.TestMode)
 
 	store := newFakeSessionStore()
-	queue := newFakeQueueRepo()
+	queue := testutil.NewQueue()
 	guests := newFakeGuestRepo()
 	hub := realtime.NewHub(queue, store, zap.NewNop())
 	users := newFakeUserStore()
@@ -354,7 +355,7 @@ func TestScoreRequiresHostToken(t *testing.T) {
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("host scoring: status %d, want 204", rec.Code)
 	}
-	if got := h.queue.rows[item.ID]; got.Score == nil || *got.Score != 91 ||
+	if got := h.queue.Rows[item.ID]; got.Score == nil || *got.Score != 91 ||
 		got.Status != "done" {
 		t.Fatalf("score not recorded/marked done: %+v", got)
 	}

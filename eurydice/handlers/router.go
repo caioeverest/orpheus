@@ -7,6 +7,7 @@ import (
 	"github.com/caioeverest/orpheus/eurydice/config"
 	"github.com/caioeverest/orpheus/eurydice/realtime"
 	"github.com/caioeverest/orpheus/eurydice/usecase"
+	"github.com/caioeverest/orpheus/internal/domain"
 )
 
 type Router struct {
@@ -93,9 +94,9 @@ func (r *Router) Register(engine *gin.Engine) {
 
 		s.POST("/queue/reorder", r.auth.RequireHostToken(), r.reorderQueue)
 		s.POST("/queue/shuffle", r.auth.RequireHostToken(), r.shuffleQueue)
-		s.POST("/queue/:item/play", r.auth.RequireHostToken(), r.playQueueItem)
-		s.POST("/queue/:item/skip", r.auth.RequireHostToken(), r.skipQueueItem)
-		s.POST("/queue/:item/score", r.auth.RequireHostToken(), r.scoreQueueItem)
+		s.POST("/queue/:item/play", r.auth.RequireHostToken(), r.updatePlayback(domain.StatusPlaying))
+		s.POST("/queue/:item/skip", r.auth.RequireHostToken(), r.updatePlayback(domain.StatusSkipped))
+		s.POST("/queue/:item/score", r.auth.RequireHostToken(), r.updatePlayback(domain.StatusDone))
 
 		s.GET("/leaderboard", r.auth.RequireSessionAccess(), r.getLeaderboard)
 	}

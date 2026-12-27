@@ -37,6 +37,24 @@ func TestHostAttributesSongToGuest(t *testing.T) {
 	}
 }
 
+func TestPlaybackStaysWithinSession(t *testing.T) {
+	h := newHarness(t)
+	id, _, host := h.createSession(t)
+	other, _, otherHost := h.createSession(t)
+	item := h.appendRaw(t, other, otherHost, addQueueRequest{VideoID: "v1", SingerName: "Ana"})
+	path := "/sessions/" + itoa(id) + "/queue/" + itoa(item.ID) + "/"
+
+	for _, action := range []string{"play", "skip", "score"} {
+		rec := h.do(t, http.MethodPost, path+action, reqOpts{bearer: host, body: scoreRequest{Score: 91}})
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s: status %d, want 404", action, rec.Code)
+		}
+	}
+	if got := h.queue.Rows[item.ID]; got.Status != domain.StatusQueued || got.Score != nil {
+		t.Errorf("another session's item changed: %+v", got)
+	}
+}
+
 func TestHostUnknownGuestRejected(t *testing.T) {
 	h := newHarness(t)
 	id, _, hostToken := h.createSession(t)

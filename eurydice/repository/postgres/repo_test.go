@@ -146,11 +146,14 @@ func TestQueueScoreStatusAndReset(t *testing.T) {
 	queue := NewQueueRepo(pool)
 	sess, a, _ := seedQueue(t, pool)
 
-	if err := queue.SetScore(ctx, a.ID, 87); err != nil {
-		t.Fatalf("set score: %v", err)
+	if err := queue.UpdatePlayback(ctx, sess.ID+1, a.ID, domain.StatusDone, new(42)); !errors.Is(err, domain.ErrQueueItemNotFound) {
+		t.Fatalf("wrong session: %v", err)
 	}
-	if err := queue.SetStatus(ctx, a.ID, domain.StatusDone); err != nil {
-		t.Fatalf("set status: %v", err)
+	if got, err := queue.Get(ctx, a.ID); err != nil || got.Status != domain.StatusQueued || got.Score != nil || got.SungAt != nil {
+		t.Fatalf("queue item changed: %+v, err = %v", got, err)
+	}
+	if err := queue.UpdatePlayback(ctx, sess.ID, a.ID, domain.StatusDone, new(87)); err != nil {
+		t.Fatal(err)
 	}
 	got, err := queue.Get(ctx, a.ID)
 	if err != nil {
@@ -304,7 +307,7 @@ func TestGuestUpsertAndPendingItems(t *testing.T) {
 	if err != nil {
 		t.Fatalf("add sung: %v", err)
 	}
-	if err := queue.SetStatus(ctx, sung.ID, domain.StatusDone); err != nil {
+	if err := queue.UpdatePlayback(ctx, sess.ID, sung.ID, domain.StatusDone, nil); err != nil {
 		t.Fatalf("set done: %v", err)
 	}
 
@@ -381,11 +384,8 @@ func seedPlayedSession(t *testing.T, pool *pgxpool.Pool) {
 	if err != nil {
 		t.Fatalf("add item: %v", err)
 	}
-	if err := queue.SetScore(ctx, item.ID, 90); err != nil {
-		t.Fatalf("score: %v", err)
-	}
-	if err := queue.SetStatus(ctx, item.ID, domain.StatusDone); err != nil {
-		t.Fatalf("done: %v", err)
+	if err := queue.UpdatePlayback(ctx, sess.ID, item.ID, domain.StatusDone, new(90)); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := NewGuestRepo(pool).Upsert(ctx, sess.ID, "device-1", "Ana"); err != nil {
 		t.Fatalf("guest: %v", err)
