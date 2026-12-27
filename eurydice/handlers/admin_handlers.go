@@ -14,6 +14,10 @@ func (r *Router) adminStats(c *gin.Context) {
 		r.fail(c, err)
 		return
 	}
+	daily := make([]dailyActivityResponse, len(stats.Daily))
+	for i, day := range stats.Daily {
+		daily[i] = dailyActivityResponse(day)
+	}
 	c.JSON(http.StatusOK, statsResponse{
 		Users:           stats.Users,
 		Admins:          stats.Admins,
@@ -25,6 +29,8 @@ func (r *Router) adminStats(c *gin.Context) {
 		SessionsLast7d:  stats.SessionsLast7d,
 		SongsDoneLast7d: stats.SongsDoneLast7d,
 		AverageScore:    stats.AverageScore,
+		ScoredSongs:     stats.ScoredSongs,
+		Daily:           daily,
 	})
 }
 

@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"time"
+
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
@@ -11,18 +13,19 @@ import (
 )
 
 type Router struct {
-	cfg         config.Config
-	auth        *Auth
-	authz       *usecase.ManageAuth
-	users       *usecase.ManageUsers
-	stats       *usecase.GetSystemStats
-	sessions    *usecase.ManageSession
-	queue       *usecase.ManageQueue
-	guests      *usecase.ManageGuest
-	search      *usecase.SearchSongs
-	leaderboard *usecase.GetLeaderboard
-	hub         *realtime.Hub
-	log         *zap.Logger
+	heartbeatInterval time.Duration
+	cfg               config.Config
+	auth              *Auth
+	authz             *usecase.ManageAuth
+	users             *usecase.ManageUsers
+	stats             *usecase.GetSystemStats
+	sessions          *usecase.ManageSession
+	queue             *usecase.ManageQueue
+	guests            *usecase.ManageGuest
+	search            *usecase.SearchSongs
+	leaderboard       *usecase.GetLeaderboard
+	hub               *realtime.Hub
+	log               *zap.Logger
 }
 
 func NewRouter(
@@ -40,18 +43,19 @@ func NewRouter(
 	log *zap.Logger,
 ) *Router {
 	return &Router{
-		cfg:         cfg,
-		auth:        auth,
-		authz:       authz,
-		users:       users,
-		stats:       stats,
-		sessions:    sessions,
-		queue:       queue,
-		guests:      guests,
-		search:      search,
-		leaderboard: leaderboard,
-		hub:         hub,
-		log:         log,
+		heartbeatInterval: 20 * time.Second,
+		cfg:               cfg,
+		auth:              auth,
+		authz:             authz,
+		users:             users,
+		stats:             stats,
+		sessions:          sessions,
+		queue:             queue,
+		guests:            guests,
+		search:            search,
+		leaderboard:       leaderboard,
+		hub:               hub,
+		log:               log,
 	}
 }
 

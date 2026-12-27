@@ -30,7 +30,7 @@ func (r *Guests) Upsert(
 	r.seq++
 	g := domain.Guest{
 		ID: r.seq, SessionID: sessionID, DeviceUUID: deviceUUID,
-		Name: name, CreatedAt: time.Now(),
+		Name: name, CreatedAt: time.Unix(r.seq, 0),
 	}
 	r.rows[g.ID] = g
 	return g, nil

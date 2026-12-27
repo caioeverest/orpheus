@@ -52,11 +52,8 @@ func (r *sseReader) waitFor(t *testing.T, predicate func(string) bool, what stri
 }
 
 func TestEventsStreamSnapshotThenDeltaThenHeartbeat(t *testing.T) {
-	old := heartbeatInterval
-	heartbeatInterval = 30 * time.Millisecond
-	defer func() { heartbeatInterval = old }()
-
 	h := newHarness(t)
+	h.router.heartbeatInterval = 30 * time.Millisecond
 	srv := httptest.NewServer(h.engine)
 	defer srv.Close()
 

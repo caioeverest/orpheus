@@ -76,13 +76,13 @@ func Load() ([]Migration, error) {
 	return out, nil
 }
 
-func parseName(name string) (version int64, label, direction string, err error) {
+func parseName(name string) (int64, string, string, error) {
 	base := strings.TrimSuffix(name, ".sql")
 	dot := strings.LastIndex(base, ".")
 	if dot < 0 {
 		return 0, "", "", fmt.Errorf("migration %q is missing a .up/.down suffix", name)
 	}
-	direction = base[dot+1:]
+	direction := base[dot+1:]
 	if direction != "up" && direction != "down" {
 		return 0, "", "", fmt.Errorf("migration %q has unknown direction %q", name, direction)
 	}
@@ -91,7 +91,7 @@ func parseName(name string) (version int64, label, direction string, err error) 
 	if under <= 0 {
 		return 0, "", "", fmt.Errorf("migration %q is missing a numeric version prefix", name)
 	}
-	version, err = strconv.ParseInt(stem[:under], 10, 64)
+	version, err := strconv.ParseInt(stem[:under], 10, 64)
 	if err != nil {
 		return 0, "", "", fmt.Errorf("migration %q has an invalid version: %w", name, err)
 	}
@@ -99,7 +99,7 @@ func parseName(name string) (version int64, label, direction string, err error) 
 }
 
 // Up applies every migration not yet recorded, each in its own transaction.
-func Up(ctx context.Context, pool *pgxpool.Pool) (applied []int64, err error) {
+func Up(ctx context.Context, pool *pgxpool.Pool) ([]int64, error) {
 	migs, err := Load()
 	if err != nil {
 		return nil, err
@@ -111,6 +111,7 @@ func Up(ctx context.Context, pool *pgxpool.Pool) (applied []int64, err error) {
 	if err != nil {
 		return nil, err
 	}
+	var applied []int64
 	for _, m := range migs {
 		if done[m.Version] {
 			continue
@@ -128,7 +129,7 @@ func Up(ctx context.Context, pool *pgxpool.Pool) (applied []int64, err error) {
 }
 
 // Down rolls back the most recently applied migration.
-func Down(ctx context.Context, pool *pgxpool.Pool) (rolledBack int64, err error) {
+func Down(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
 	migs, err := Load()
 	if err != nil {
 		return 0, err

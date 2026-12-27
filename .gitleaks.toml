@@ -1,0 +1,79 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "personal-email"
+description = "Email address"
+regex = '''(?i)\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b'''
+[[rules.allowlists]]
+regexTarget = "match"
+regexes = [
+  '''(?i)@(?:users\.noreply\.github\.com|example\.(?:com|org|net|test))$''',
+  '''^you@email\.com$''', # Original Wails signing example in history.
+]
+
+[[rules]]
+id = "home-directory"
+description = "Absolute user home path"
+regex = '''(?:/Users/|/home/|[a-zA-Z]:[\\/]+Users[\\/]+)[a-zA-Z0-9_.-]+[\\/]'''
+
+[[rules]]
+id = "br-personal-data"
+description = "Brazilian CPF or phone number"
+regex = '''(?:\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|(?:\+55[ .-]?\(?\d{2}\)?|\(\d{2}\))[ .-]?9?\d{4}[- ]?\d{4}\b)'''
+
+[[rules]]
+id = "private-network"
+description = "Private IPv4 address"
+regex = '''\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b'''
+
+[[rules]]
+id = "database-password"
+description = "Database URL with password"
+regex = '''(?i)\b(?:postgres(?:ql)?|mysql|redis|mongodb(?:\+srv)?)://[^\s:/@]+:[^\s/@]+@[^\s/"']+'''
+[[rules.allowlists]]
+regexTarget = "match"
+regexes = [
+  '''^postgres://orpheus:orpheus@(?:postgres|localhost):5432$''',
+  '''^postgres://u:p@h:5432$''',
+]
+
+[[rules]]
+id = "literal-credential"
+description = "Literal password, API key, private key or access token"
+regex = '''(?i)\b[a-z0-9_-]*(?:passw(?:or)?d|secret|api[_-]?key|token|private[_-]?key|vapid_private)["']?\s*(?::=|:|=)\s*["'`]?([a-z0-9_+/@%!.=:-]{5,})(?:["'`]|\s*$)'''
+secretGroup = 1
+
+[[rules.allowlists]]
+condition = "AND"
+paths = ['''_test\.go$''', '''\.test\.tsx?$''']
+regexes = [
+  '''^(?:[a-z]+(?:-new)?-pass(?:-\d{3})?|short|wrong|bogus|tok-abc|local)$''',
+]
+
+[[rules.allowlists]]
+condition = "AND"
+paths = ['''^build/windows/wails\.exe\.manifest$''']
+regexTarget = "match"
+regexes = ['''^publicKeyToken="[0-9a-f]{16}"$''']
+
+[[rules.allowlists]]
+condition = "AND"
+paths = ['''^frontend/src/lib/i18n\.tsx$''']
+regexes = ['''^(?:Password|Senha)$''']
+
+[[rules.allowlists]]
+condition = "AND"
+paths = ['''^scripts/setup-deploy\.sh$''']
+regexes = ['''^HEROKU_(?:API_KEY|EMAIL)$''']
+
+[[rules]]
+id = "github-token-prefix"
+description = "GitHub token, including samples with low entropy"
+regex = '''\b(?:gh[pousr]_[a-zA-Z0-9]{36,}|github_pat_[a-zA-Z0-9_]{80,})\b'''
+
+[[rules]]
+id = "http-authorization"
+description = "Literal Authorization header"
+regex = '''(?i)\bauthorization["']?\s*[:=]\s*["']?(?:bearer|basic)\s+([a-z0-9.+/_~=-]{8,})'''
+secretGroup = 1

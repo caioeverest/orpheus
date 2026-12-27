@@ -120,16 +120,16 @@ func TestGetLeaderboardCreditsEverySinger(t *testing.T) {
 	ctx := context.Background()
 	repo := testutil.NewQueue()
 	guests := testutil.NewGuests()
-	for _, name := range []string{"Amanda", "Caio", "Duda"} {
+	for _, name := range []string{"Amanda", "Leo", "Duda"} {
 		if _, err := guests.Upsert(ctx, 7, "device-"+name, name); err != nil {
 			t.Fatal(err)
 		}
 	}
-	amanda, caio := int64(1), int64(2)
+	amanda, leo := int64(1), int64(2)
 
 	repo.Rows[1] = domain.QueueItem{
-		ID: 1, SessionID: 7, GuestID: &amanda, CompanionGuestIDs: []int64{caio, 3},
-		SingerName: "Amanda & Caio & Duda", Status: domain.StatusDone, Score: new(90),
+		ID: 1, SessionID: 7, GuestID: &amanda, CompanionGuestIDs: []int64{leo, 3},
+		SingerName: "Amanda & Leo & Duda", Status: domain.StatusDone, Score: new(90),
 	}
 	repo.Rows[2] = domain.QueueItem{
 		ID: 2, SessionID: 7, SingerName: "Zeca", Status: domain.StatusDone, Score: new(50),
@@ -146,7 +146,7 @@ func TestGetLeaderboardCreditsEverySinger(t *testing.T) {
 	for _, e := range board {
 		byName[e.SingerName] = e
 	}
-	for _, name := range []string{"Amanda", "Caio", "Duda"} {
+	for _, name := range []string{"Amanda", "Leo", "Duda"} {
 		e, ok := byName[name]
 		if !ok {
 			t.Fatalf("missing %s in %+v", name, board)

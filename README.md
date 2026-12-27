@@ -149,10 +149,20 @@ tool.
 ```bash
 git clone https://github.com/caioeverest/orpheus.git
 cd orpheus
-mise install                 # installs the pinned Go & Node versions
+mise install
+git config --local core.hooksPath .githooks
 mise run dev                 # run in development with hot reload
 mise run build               # build a production app into ./bin
 ```
+
+The hooks check staged changes, filenames, commit messages and Git identities
+for secrets and personal data. A GitHub noreply address keeps your email out
+of commit metadata.
+Run `mise exec -- scripts/check-secrets.sh history` to check past changes,
+filenames and commit messages. Before making a repository public, fetch all
+branches and tags and run `mise exec -- scripts/check-secrets.sh publication`.
+This also checks ref names, tag annotations, authors and committers.
+If a credential reaches Git history, revoke it before cleaning up the commit.
 
 Project layout:
 
@@ -189,7 +199,7 @@ and the `production` deployment environment:
 ```bash
 bash scripts/setup-deploy.sh
 # override the defaults if needed:
-#   PROD_APP=caioeverest-orpheus PROD_HOSTNAME=orpheus.everest.codes \
+#   PROD_APP=example-orpheus PROD_HOSTNAME=orpheus.everest.codes \
 #     bash scripts/setup-deploy.sh
 ```
 

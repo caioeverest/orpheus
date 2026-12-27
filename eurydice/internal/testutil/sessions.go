@@ -28,7 +28,7 @@ func (s *Sessions) CreateWithTokens(
 	_ context.Context, hostTokenHash, sessionToken, locale string, ownerID int64,
 ) (domain.Session, error) {
 	s.seq++
-	sess := domain.Session{ID: s.seq, StartedAt: time.Now(), Locale: locale, OwnerID: ownerID}
+	sess := domain.Session{ID: s.seq, StartedAt: time.Unix(s.seq, 0), Locale: locale, OwnerID: ownerID}
 	s.sessions[sess.ID] = sess
 	s.hostHash[sess.ID] = hostTokenHash
 	s.byToken[sessionToken] = sess.ID
@@ -56,7 +56,7 @@ func (s *Sessions) End(_ context.Context, id int64) (domain.Session, error) {
 	if !ok {
 		return domain.Session{}, domain.ErrSessionNotFound
 	}
-	now := time.Now()
+	now := time.Unix(s.seq, 0)
 	sess.EndedAt = &now
 	s.sessions[id] = sess
 	return sess, nil

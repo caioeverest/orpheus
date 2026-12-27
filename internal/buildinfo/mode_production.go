@@ -2,8 +2,4 @@
 
 package buildinfo
 
-func init() {
-	if Mode == "" {
-		Mode = "production"
-	}
-}
+const defaultMode = "production"

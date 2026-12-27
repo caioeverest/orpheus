@@ -5,7 +5,6 @@ package config
 import (
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 
 	"github.com/caarlos0/env/v11"
@@ -17,6 +16,7 @@ const defaultPublicURL = "https://orpheus.everest.codes"
 type Config struct {
 	Port        int    `env:"PORT" envDefault:"8080"`
 	DatabaseURL string `env:"DATABASE_URL"`
+	YtDlpPath   string `env:"ORPHEUS_YTDLP"`
 	PublicURL   string `env:"ORPHEUS_PUBLIC_URL" envDefault:"https://orpheus.everest.codes"`
 }
 
@@ -38,14 +38,6 @@ func Load() (Config, error) {
 	cfg, err := env.ParseAs[Config]()
 	if err != nil {
 		return Config{}, fmt.Errorf("parsing server config: %w", err)
-	}
-
-	if p := strings.TrimSpace(os.Getenv("PORT")); p != "" {
-		port, perr := strconv.Atoi(p)
-		if perr != nil {
-			return Config{}, fmt.Errorf("parsing PORT=%q: %w", p, perr)
-		}
-		cfg.Port = port
 	}
 
 	if cfg.PublicURL == "" {

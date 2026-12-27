@@ -153,7 +153,8 @@ func TestManageAuthLoginValidateLogout(t *testing.T) {
 	ctx := context.Background()
 	users := newMemUserRepo()
 	tokens := newMemTokenRepo()
-	uc := NewManageAuth(users, tokens)
+	now := time.Now().Truncate(time.Second)
+	uc := NewManageAuth(users, tokens, func() time.Time { return now })
 	user := seedUser(t, users, "ana", "ana-pass-123", domain.RoleUser, false)
 
 	if _, _, err := uc.Login(ctx, "ana", "wrong"); !errors.Is(err, domain.ErrInvalidCredentials) {
@@ -168,7 +169,10 @@ func TestManageAuthLoginValidateLogout(t *testing.T) {
 		t.Fatalf("login: %v", err)
 	}
 	if got.ID != user.ID || token == "" {
-		t.Fatalf("login returned %+v / %q", got, token)
+		t.Fatal("login returned the wrong user or an empty token")
+	}
+	if expiry := tokens.rows[auth.Hash(token)].ExpiresAt; !expiry.Equal(now.Add(authTokenTTL)) {
+		t.Fatalf("unexpected token expiry %v", expiry)
 	}
 
 	validated, err := uc.Validate(ctx, token)
@@ -191,7 +195,7 @@ func TestManageAuthExpiredTokenRejected(t *testing.T) {
 	ctx := context.Background()
 	users := newMemUserRepo()
 	tokens := newMemTokenRepo()
-	uc := NewManageAuth(users, tokens)
+	uc := NewManageAuth(users, tokens, time.Now)
 	user := seedUser(t, users, "ana", "ana-pass-123", domain.RoleUser, false)
 
 	if err := tokens.Create(ctx, auth.Hash("stale"), user.ID, time.Now().Add(-time.Hour)); err != nil {
@@ -205,7 +209,7 @@ func TestManageAuthExpiredTokenRejected(t *testing.T) {
 func TestManageAuthChangePassword(t *testing.T) {
 	ctx := context.Background()
 	users := newMemUserRepo()
-	uc := NewManageAuth(users, newMemTokenRepo())
+	uc := NewManageAuth(users, newMemTokenRepo(), time.Now)
 	user := seedUser(t, users, "ana", "ana-pass-123", domain.RoleUser, true)
 
 	if err := uc.ChangePassword(ctx, user.ID, "wrong", "ana-new-pass"); !errors.Is(err, domain.ErrValidation) {
@@ -305,17 +309,17 @@ func TestCreateFirstOnlyOnEmptyTable(t *testing.T) {
 		t.Fatalf("NeedsSetup on empty table = %v, %v; want true", needs, err)
 	}
 
-	created, err := uc.CreateFirst(ctx, "  everest  ", "everest-pass")
+	created, err := uc.CreateFirst(ctx, "  owner  ", "owner-pass")
 	if err != nil {
 		t.Fatalf("create first: %v", err)
 	}
-	if created.Username != "everest" || created.Role != domain.RoleAdmin {
+	if created.Username != "owner" || created.Role != domain.RoleAdmin {
 		t.Fatalf("created = %+v", created)
 	}
 	if created.MustChangePassword {
 		t.Fatal("the account its owner just chose a password for must not be forced to change it")
 	}
-	if !auth.CheckPassword(created.PasswordHash, "everest-pass") {
+	if !auth.CheckPassword(created.PasswordHash, "owner-pass") {
 		t.Fatal("password not stored")
 	}
 

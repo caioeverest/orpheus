@@ -8,7 +8,7 @@ import (
 func clearEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{
-		"ENV", "PORT", "DATABASE_URL", "ORPHEUS_PUBLIC_URL",
+		"ENV", "ORPHEUS_YTDLP", "PORT", "DATABASE_URL", "ORPHEUS_PUBLIC_URL",
 	} {
 		if err := os.Unsetenv(k); err != nil {
 			t.Fatalf("unset %s: %v", k, err)
@@ -54,10 +54,14 @@ func TestLoad(t *testing.T) {
 			name: "all values read from env",
 			env: map[string]string{
 				"PORT":               "9090",
+				"ORPHEUS_YTDLP":      "/bin/yt-dlp",
 				"DATABASE_URL":       "postgres://u:p@h:5432/db",
 				"ORPHEUS_PUBLIC_URL": "https://example.test/",
 			},
 			check: func(t *testing.T, c Config) {
+				if c.YtDlpPath != "/bin/yt-dlp" {
+					t.Errorf("yt-dlp path = %q", c.YtDlpPath)
+				}
 				if c.Port != 9090 {
 					t.Errorf("Port = %d, want 9090", c.Port)
 				}

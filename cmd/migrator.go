@@ -12,41 +12,39 @@ import (
 	"github.com/caioeverest/orpheus/migrations"
 )
 
-func init() {
-	rootCmd.AddCommand(migratorCmd)
-}
-
-var migratorCmd = &cobra.Command{
-	Use:   "migrator <command>",
-	Short: "Run database migrations",
-	Long: `Run migrations against the configured Postgres database.
+func migratorCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:   "migrator <command>",
+		Short: "Run database migrations",
+		Long: `Run migrations against the configured Postgres database.
 
   migrator up        apply all pending migrations
   migrator down      roll back the most recent migration
   migrator version   print the current migration version`,
-	Args: cobra.MinimumNArgs(1),
-	RunE: func(cmd *cobra.Command, args []string) error {
-		cfg, err := config.Load()
-		if err != nil {
-			return fmt.Errorf("loading config: %w", err)
-		}
-		if cfg.DatabaseURL == "" {
-			return fmt.Errorf("connecting to database: %w", db.ErrMissingDatabaseURL)
-		}
+		Args: cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cfg, err := config.Load()
+			if err != nil {
+				return fmt.Errorf("loading config: %w", err)
+			}
+			if cfg.DatabaseURL == "" {
+				return fmt.Errorf("connecting to database: %w", db.ErrMissingDatabaseURL)
+			}
 
-		ctx := cmd.Context()
-		pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
-		if err != nil {
-			return fmt.Errorf("connecting to database: %w", err)
-		}
-		defer pool.Close()
+			ctx := cmd.Context()
+			pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+			if err != nil {
+				return fmt.Errorf("connecting to database: %w", err)
+			}
+			defer pool.Close()
 
-		if err := pool.Ping(ctx); err != nil {
-			return fmt.Errorf("pinging database: %w", err)
-		}
+			if err = pool.Ping(ctx); err != nil {
+				return fmt.Errorf("pinging database: %w", err)
+			}
 
-		return runMigration(ctx, pool, args[0])
-	},
+			return runMigration(ctx, pool, args[0])
+		},
+	}
 }
 
 func runMigration(ctx context.Context, pool *pgxpool.Pool, action string) error {

@@ -11,32 +11,32 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/caioeverest/orpheus/eurydice/config"
 	"github.com/caioeverest/orpheus/eurydice/paths"
 	"github.com/caioeverest/orpheus/internal/domain"
 )
 
-const (
-	ytDlpEnv    = "ORPHEUS_YTDLP"
-	ytDlpMaxAge = 7 * 24 * time.Hour
-)
+const ytDlpMaxAge = 7 * 24 * time.Hour
 
 type Resolver struct {
-	cfg *paths.Paths
+	cacheDir string
+	override string
+	now      func() time.Time
 }
 
-func NewResolver(cfg *paths.Paths) *Resolver {
-	return &Resolver{cfg: cfg}
+func NewResolver(p *paths.Paths, cfg config.Config, now func() time.Time) *Resolver {
+	return &Resolver{cacheDir: p.CacheDir, override: cfg.YtDlpPath, now: now}
 }
 
 func (r *Resolver) cachePath(name string) string {
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
-	return filepath.Join(r.cfg.CacheDir, name)
+	return filepath.Join(r.cacheDir, name)
 }
 
 func (r *Resolver) YtDlp() (string, error) {
-	if p := os.Getenv(ytDlpEnv); p != "" {
+	if p := r.override; p != "" {
 		return p, nil
 	}
 	if cached := r.cachePath("yt-dlp"); fileExists(cached) {
@@ -59,12 +59,12 @@ func (r *Resolver) EnsureBinaries(ctx context.Context) error {
 }
 
 func (r *Resolver) ensureFreshYtDlp(ctx context.Context) error {
-	if os.Getenv(ytDlpEnv) != "" {
+	if r.override != "" {
 		return nil
 	}
 	cached := r.cachePath("yt-dlp")
 	if info, err := os.Stat(cached); err == nil {
-		if time.Since(info.ModTime()) < ytDlpMaxAge {
+		if r.now().Sub(info.ModTime()) < ytDlpMaxAge {
 			return nil
 		}
 	}

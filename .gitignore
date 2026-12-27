@@ -2,10 +2,9 @@
 .task
 bin
 frontend/dist
-frontend/node_modules
+node_modules/
 frontend/test-results
 frontend/playwright-report
-guest/node_modules
 # The guest bundle is built into the Go embed dir; only the committed
 # placeholder eurydice/guestweb/dist/index.html is tracked so the build never
 # breaks when the real bundle is absent.
@@ -23,13 +22,65 @@ Thumbs.db
 *.log
 .env
 .env.*
+*.env
+.envrc
+.dev.vars
+.dev.vars.*
 .mise.local.toml
+mise.local.toml
+.npmrc
+.netrc
+.pypirc
+.aws/
+.ssh/
+.gnupg/
+.kube/
+.docker/
+.wrangler/
+
+# Credentials, signing material and local data
+credentials*.json
+*-credentials.json
+*_credentials.json
+service_account*.json
+client_secret*.json
+service-account*.json
+*-firebase-adminsdk-*.json
+secrets.*
+*.secret
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+*.provisionprofile
+id_rsa
+id_ed25519
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite*-wal
+*.sqlite*-shm
+*.dump
+*.ovpn
+*.sql.gz
+*.tfstate*
+*.tfvars
+*.har
+*.bak
+tmp/
 
 # Local scratch & AI-assistant files — never commit
 everest/
 .pi/
+.codex/
+.claude/
 .agents/
-AGENTS.md
+!/AGENTS.md
 CLAUDE.md
 .cursor/
 .cursorrules
@@ -40,3 +91,12 @@ CLAUDE.md
 build/bin/
 build/linux/appimage/build
 build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+
+# Hand-written admin assets required by go:embed.
+!/eurydice/adminweb/dist/
+/eurydice/adminweb/dist/*
+!/eurydice/adminweb/dist/index.html
+!/eurydice/adminweb/dist/setup.html
+!/eurydice/adminweb/dist/admin.js
+!/eurydice/adminweb/dist/setup.js
+!/eurydice/adminweb/dist/admin.css

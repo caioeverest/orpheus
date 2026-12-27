@@ -78,7 +78,7 @@ func (r *Queue) UpdatePlayback(_ context.Context, sessionID, id int64, status do
 		it.Score = score
 	}
 	if status == domain.StatusDone || status == domain.StatusSkipped {
-		now := time.Now()
+		now := time.Unix(r.seq, 0)
 		it.SungAt = &now
 	}
 	r.Rows[id] = it

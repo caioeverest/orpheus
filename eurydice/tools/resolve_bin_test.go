@@ -4,9 +4,20 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
+	"github.com/caioeverest/orpheus/eurydice/config"
+	"github.com/caioeverest/orpheus/eurydice/paths"
 	"github.com/caioeverest/orpheus/internal/domain"
 )
+
+func TestResolverPrefersConfiguredBinary(t *testing.T) {
+	cfg := config.Config{YtDlpPath: "/custom/yt-dlp"}
+	resolver := NewResolver(&paths.Paths{CacheDir: t.TempDir()}, cfg, time.Now)
+	if got, err := resolver.YtDlp(); err != nil || got != cfg.YtDlpPath {
+		t.Fatalf("YtDlp() = %q, %v, want configured path", got, err)
+	}
+}
 
 type fakeResolver struct {
 	available   bool

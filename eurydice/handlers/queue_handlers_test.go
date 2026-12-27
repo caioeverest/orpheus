@@ -87,19 +87,19 @@ func TestGuestSharesSongWithOtherGuests(t *testing.T) {
 	h := newHarness(t)
 	id, sessionToken, _ := h.createSession(t)
 	amanda := h.joinGuest(t, id, sessionToken, "device-a", "Amanda")
-	caio := h.joinGuest(t, id, sessionToken, "device-b", "Caio")
+	leo := h.joinGuest(t, id, sessionToken, "device-b", "Leo")
 
 	item := h.appendRaw(t, id, sessionToken, addQueueRequest{
 		VideoID: "vid", Title: "t", SingerName: "Amanda", DeviceUUID: "device-a",
-		CompanionGuestIDs: []int64{caio},
+		CompanionGuestIDs: []int64{leo},
 	})
 	if item.GuestID == nil || *item.GuestID != amanda {
 		t.Fatalf("guestId = %v, want %d", item.GuestID, amanda)
 	}
-	if len(item.CompanionGuestIDs) != 1 || item.CompanionGuestIDs[0] != caio {
-		t.Fatalf("companionGuestIds = %v, want [%d]", item.CompanionGuestIDs, caio)
+	if len(item.CompanionGuestIDs) != 1 || item.CompanionGuestIDs[0] != leo {
+		t.Fatalf("companionGuestIds = %v, want [%d]", item.CompanionGuestIDs, leo)
 	}
-	if item.SingerName != "Amanda"+domain.SingerJoin+"Caio" {
+	if item.SingerName != "Amanda"+domain.SingerJoin+"Leo" {
 		t.Errorf("singerName = %q, want both singers", item.SingerName)
 	}
 }
@@ -108,11 +108,11 @@ func TestGuestCannotAttributeSongToSomeoneElse(t *testing.T) {
 	h := newHarness(t)
 	id, sessionToken, _ := h.createSession(t)
 	amanda := h.joinGuest(t, id, sessionToken, "device-a", "Amanda")
-	caio := h.joinGuest(t, id, sessionToken, "device-b", "Caio")
+	leo := h.joinGuest(t, id, sessionToken, "device-b", "Leo")
 
 	item := h.appendRaw(t, id, sessionToken, addQueueRequest{
 		VideoID: "vid", Title: "t", SingerName: "Amanda", DeviceUUID: "device-a",
-		GuestID: new(caio),
+		GuestID: new(leo),
 	})
 	if item.GuestID == nil || *item.GuestID != amanda {
 		t.Fatalf("guestId = %v, want the caller %d", item.GuestID, amanda)
@@ -143,7 +143,7 @@ func TestSharedSongDropsRepeatsAndCapsAtMaxSingers(t *testing.T) {
 	id, sessionToken, _ := h.createSession(t)
 	amanda := h.joinGuest(t, id, sessionToken, "device-a", "Amanda")
 	others := make([]int64, 0, 5)
-	for _, name := range []string{"Bia", "Caio", "Duda", "Edu", "Fabio"} {
+	for _, name := range []string{"Bia", "Leo", "Duda", "Edu", "Fabio"} {
 		others = append(others, h.joinGuest(t, id, sessionToken, "device-"+name, name))
 	}
 

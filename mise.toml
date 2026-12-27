@@ -1,4 +1,6 @@
 [tools]
+gitleaks = "8.30.1"
+"github:versatile-sh/vxc" = "0.6.1"
 go = "1.26.1"
 node = "24.3.0"
 
@@ -23,20 +25,18 @@ description = "Run the Go unit test suite"
 run = "go test ./..."
 
 [tasks.lint]
-description = "Run golangci-lint and the frontend + guest prettier checks"
+description = "Check Go formatting, lint and import boundaries for desktop and server"
 run = [
-  "golangci-lint run ./...",
-  "cd frontend && npx prettier --check \"src/**/*.{ts,tsx,css}\"",
-  "cd guest && npx prettier --check \"src/**/*.{ts,tsx,css}\"",
+  "vxc fmt -check .",
+  "vxc lint -format github",
+  "vxc lint -build-tags server,production -format github",
+  "go run ./tools/analyzers/importboundary/cmd/importboundary ./...",
+  "GOFLAGS=-tags=server,production go run ./tools/analyzers/importboundary/cmd/importboundary ./...",
 ]
 
 [tasks.fmt]
-description = "Format Go (gofumpt) and frontend + guest (prettier)"
-run = [
-  "gofumpt -w .",
-  "cd frontend && npx prettier --write \"src/**/*.{ts,tsx,css}\"",
-  "cd guest && npx prettier --write \"src/**/*.{ts,tsx,css}\"",
-]
+description = "Format Go with gofmt and goimports"
+run = "vxc fmt -w ."
 
 # ---- Local cloud stack (Docker) ----------------------------------------
 # Full stack = Postgres + one-shot migrate + the cloud server (the server

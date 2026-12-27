@@ -17,7 +17,7 @@ name: release
 #   HEROKU_EMAIL          - email tied to the API key (for registry login).
 #
 # Required repository variables:
-#   HEROKU_APP_PROD       - Heroku app slug (e.g. "caioeverest-orpheus").
+#   HEROKU_APP_PROD       - Heroku app slug (e.g. "example-orpheus").
 #   HEROKU_DYNO_TIER      - dyno tier to pin web=1 to (e.g. "eco").
 
 on:

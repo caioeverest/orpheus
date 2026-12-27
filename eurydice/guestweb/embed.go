@@ -1,7 +1,4 @@
-// Package guestweb embeds and serves the lean guest web app (the QR target)
-// from the cloud server: the SPA at /s/{token}, its static assets under
-// /guest/, and a JSON resolver that maps a session token to its numeric id so
-// the app can call the id-keyed REST endpoints.
+// Package guestweb serves the guest app and resolves session links.
 package guestweb
 
 import (
@@ -9,11 +6,7 @@ import (
 	"io/fs"
 )
 
-// all:dist keeps a committed placeholder index.html so the Go build never
-// breaks when the real guest bundle (built by `cd guest && npm run build`)
-// is absent.
-//
-//go:embed all:dist
+//go:embed dist
 var distFS embed.FS
 
 func assetsFS() (fs.FS, error) {

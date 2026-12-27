@@ -33,7 +33,7 @@
 #
 # Usage:
 #   scripts/setup-deploy.sh
-#   PROD_APP=caioeverest-orpheus scripts/setup-deploy.sh
+#   PROD_APP=example-orpheus scripts/setup-deploy.sh
 #   scripts/setup-deploy.sh --prod-app foo --prod-hostname my.example.com
 
 set -euo pipefail
@@ -114,14 +114,12 @@ for bin in heroku gh jq git; do
 done
 ok "all required binaries present (heroku, gh, jq, git)"
 
-heroku auth:whoami >/dev/null 2>&1 || fail "heroku CLI not authenticated. run: heroku login"
-HEROKU_EMAIL=$(heroku auth:whoami)
-ok "heroku: $HEROKU_EMAIL"
+HEROKU_EMAIL=$(heroku auth:whoami) || fail "heroku CLI not authenticated. run: heroku login"
+ok "authenticated with Heroku"
 
 gh auth status >/dev/null 2>&1 || fail "gh CLI not authenticated. run: gh auth login"
-GH_LOGIN=$(gh api user --jq .login)
 GH_USER_ID=$(gh api user --jq .id)
-ok "gh:     $GH_LOGIN (id $GH_USER_ID)"
+ok "authenticated with GitHub"
 
 REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || true)
 [[ -n "$REPO" ]] || fail "could not resolve current github repository — are you inside a checkout with a github remote?"
@@ -212,8 +210,7 @@ TOKEN_JSON=$(heroku authorizations:create -d "orpheus github actions ($REPO)" --
 HEROKU_API_KEY=$(echo "$TOKEN_JSON" | jq -r '.access_token.token')
 HEROKU_AUTH_ID=$(echo "$TOKEN_JSON" | jq -r '.id')
 [[ -n "$HEROKU_API_KEY" && "$HEROKU_API_KEY" != "null" ]] || fail "could not parse access_token.token from heroku response"
-ok "key minted (heroku authorization id: ${HEROKU_AUTH_ID})"
-info "  to revoke this one later:  heroku authorizations:revoke ${HEROKU_AUTH_ID}"
+ok "created Heroku authorization"
 
 # Revoke older keys minted by this script in previous runs (match by description).
 OLD_AUTHS=$(heroku authorizations --json | jq -r --arg id "$HEROKU_AUTH_ID" --arg desc "orpheus github actions ($REPO)" '.[] | select(.description==$desc and .id!=$id) | .id')
@@ -232,9 +229,9 @@ fi
 
 section "github repository secrets"
 
-gh secret set HEROKU_API_KEY --repo "$REPO" --body "$HEROKU_API_KEY" >/dev/null
+printf '%s' "$HEROKU_API_KEY" | gh secret set HEROKU_API_KEY --repo "$REPO" >/dev/null
 ok "set secret: HEROKU_API_KEY"
-gh secret set HEROKU_EMAIL --repo "$REPO" --body "$HEROKU_EMAIL" >/dev/null
+printf '%s' "$HEROKU_EMAIL" | gh secret set HEROKU_EMAIL --repo "$REPO" >/dev/null
 ok "set secret: HEROKU_EMAIL"
 
 # ---------- step 7: github repository variables ------------------------------
@@ -261,19 +258,11 @@ create_env() {
 	local protected_body=$2
 
 	if [[ -n "$protected_body" ]]; then
-		if printf '%s' "$protected_body" | gh api --method PUT "repos/$REPO/environments/$env_name" --input - >/tmp/setup_deploy_env.log 2>&1; then
+		if printf '%s' "$protected_body" | gh api --method PUT "repos/$REPO/environments/$env_name" --input - --silent 2>/dev/null; then
 			ok "$env_name environment ready (with protection rules)"
-			rm -f /tmp/setup_deploy_env.log
 			return 0
 		fi
-		if grep -q "billing plan" /tmp/setup_deploy_env.log; then
-			warn "$env_name: protection rules unavailable on the current GitHub plan; creating without gates"
-		else
-			warn "$env_name: protection rule request rejected:"
-			sed -E 's/^/   /' /tmp/setup_deploy_env.log >&2
-			warn "   falling back to bare environment"
-		fi
-		rm -f /tmp/setup_deploy_env.log
+		warn "$env_name: GitHub rejected the protection rules. Creating without gates."
 	fi
 	gh api --method PUT "repos/$REPO/environments/$env_name" --silent
 	ok "$env_name environment ready (no protection rules)"
@@ -325,6 +314,7 @@ ${BOLD}next steps${RESET}
   4. migrate.yml runs in parallel — only invokes 'migrator up' if
      migrations/ changed between this tag and the prior one.
 
-  Revoke the GitHub-Actions Heroku API key later:
-    heroku authorizations:revoke ${HEROKU_AUTH_ID}
+  Find the GitHub Actions authorization before revoking it:
+    heroku authorizations
+    heroku authorizations:revoke <authorization-id>
 EOF

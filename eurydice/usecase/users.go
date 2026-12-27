@@ -11,17 +11,17 @@ import (
 	"github.com/caioeverest/orpheus/internal/domain"
 )
 
-// authTokenTTL is how long a login token stays valid.
 const authTokenTTL = 30 * 24 * time.Hour
 
 // ManageAuth handles login, token validation, and self-service password change.
 type ManageAuth struct {
 	users  domain.UserRepository
 	tokens domain.AuthTokenRepository
+	now    func() time.Time
 }
 
-func NewManageAuth(users domain.UserRepository, tokens domain.AuthTokenRepository) *ManageAuth {
-	return &ManageAuth{users: users, tokens: tokens}
+func NewManageAuth(users domain.UserRepository, tokens domain.AuthTokenRepository, now func() time.Time) *ManageAuth {
+	return &ManageAuth{users: users, tokens: tokens, now: now}
 }
 
 // Login verifies credentials and mints a fresh login token. An unknown user and
@@ -42,7 +42,7 @@ func (m *ManageAuth) Login(ctx context.Context, username, password string) (doma
 	if err != nil {
 		return domain.User{}, "", err
 	}
-	if err := m.tokens.Create(ctx, auth.Hash(token), user.ID, time.Now().Add(authTokenTTL)); err != nil {
+	if err := m.tokens.Create(ctx, auth.Hash(token), user.ID, m.now().Add(authTokenTTL)); err != nil {
 		return domain.User{}, "", fmt.Errorf("storing login token: %w", err)
 	}
 	_ = m.tokens.DeleteExpired(ctx)
@@ -90,7 +90,7 @@ func (m *ManageAuth) ChangePassword(ctx context.Context, userID int64, oldPasswo
 	if !auth.CheckPassword(user.PasswordHash, oldPassword) {
 		return fmt.Errorf("%w: current password is incorrect", domain.ErrValidation)
 	}
-	if err := auth.ValidatePassword(newPassword); err != nil {
+	if err = auth.ValidatePassword(newPassword); err != nil {
 		return fmt.Errorf("%w: %w", domain.ErrValidation, err)
 	}
 	hash, err := auth.HashPassword(newPassword)

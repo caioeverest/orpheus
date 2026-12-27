@@ -103,9 +103,9 @@ func (r *SessionRepo) ListSummaries(
 	}
 	summaries, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.SessionSummary, error) {
 		var sum domain.SessionSummary
-		err := row.Scan(&sum.ID, &sum.StartedAt, &sum.EndedAt,
+		scanErr := row.Scan(&sum.ID, &sum.StartedAt, &sum.EndedAt,
 			&sum.SongCount, &sum.DoneCount, &sum.GuestCount, &sum.OwnerUsername)
-		return sum, err
+		return sum, scanErr
 	})
 	if err != nil {
 		return domain.SessionSummaryPage{}, fmt.Errorf("read session summaries: %w", err)

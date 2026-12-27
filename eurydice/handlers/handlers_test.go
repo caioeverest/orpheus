@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -25,6 +26,7 @@ const (
 )
 
 type harness struct {
+	router      *Router
 	engine      *gin.Engine
 	store       *testutil.Sessions
 	queue       *testutil.Queue
@@ -46,7 +48,7 @@ func newHarness(t *testing.T) *harness {
 	hub := realtime.NewHub(queue, store, zap.NewNop())
 	users := newFakeUserStore()
 
-	manageAuth := usecase.NewManageAuth(users.usersRepo(), users.tokensRepo())
+	manageAuth := usecase.NewManageAuth(users.usersRepo(), users.tokensRepo(), time.Now)
 	manageUsers := usecase.NewManageUsers(users.usersRepo())
 
 	cfg := config.Config{PublicURL: "https://orpheus.everest.codes"}
@@ -60,7 +62,8 @@ func newHarness(t *testing.T) *harness {
 		usecase.NewGetSystemStats(fakeStatsRepo{stats: domain.SystemStats{
 			Users: 3, Admins: 1, Sessions: 5, ActiveSessions: 2, Guests: 7,
 			Songs: 11, SongsDone: 4, SessionsLast7d: 2, SongsDoneLast7d: 3,
-			AverageScore: 81.5,
+			AverageScore: 81.5, ScoredSongs: 4,
+			Daily: []domain.DailyActivity{{Date: "2026-01-01", Sessions: 2, Songs: 3}},
 		}}),
 		usecase.NewManageSession(store, hub),
 		usecase.NewManageQueue(queue, guests, hub),
@@ -76,6 +79,7 @@ func newHarness(t *testing.T) *harness {
 	engine := gin.New()
 	router.Register(engine)
 	return &harness{
+		router:      router,
 		engine:      engine,
 		store:       store,
 		queue:       queue,

@@ -55,11 +55,11 @@ func (r *UserRepo) CreateFirst(ctx context.Context, u domain.User) (domain.User,
 
 	// The table lock makes the emptiness check atomic, so two concurrent
 	// first-run requests can't both create an account.
-	if _, err := tx.Exec(ctx, `LOCK TABLE users IN EXCLUSIVE MODE`); err != nil {
+	if _, err = tx.Exec(ctx, `LOCK TABLE users IN EXCLUSIVE MODE`); err != nil {
 		return domain.User{}, fmt.Errorf("locking users: %w", err)
 	}
 	var exists bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users)`).Scan(&exists); err != nil {
+	if err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users)`).Scan(&exists); err != nil {
 		return domain.User{}, fmt.Errorf("checking users: %w", err)
 	}
 	if exists {

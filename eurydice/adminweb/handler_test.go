@@ -126,7 +126,7 @@ func TestAdminRedirectsToSetupWhenEmpty(t *testing.T) {
 func TestCreateFirstUserThenRedirectsToLogin(t *testing.T) {
 	engine, users := newEngine(t)
 
-	rec := post(engine, "/setup", `{"username":"everest","password":"everest-pass"}`)
+	rec := post(engine, "/setup", `{"username":"owner","password":"owner-pass"}`)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create: status %d body %s", rec.Code, rec.Body.String())
 	}
@@ -137,7 +137,7 @@ func TestCreateFirstUserThenRedirectsToLogin(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if created.Username != "everest" || created.Role != "admin" {
+	if created.Username != "owner" || created.Role != "admin" {
 		t.Fatalf("created = %+v", created)
 	}
 	if len(users.users) != 1 {
@@ -150,7 +150,7 @@ func TestCreateFirstUserThenRedirectsToLogin(t *testing.T) {
 		t.Fatalf("setup after create: status/location = %d %q, want 302 /admin",
 			rec.Code, rec.Header().Get("Location"))
 	}
-	if rec := get(engine, "/admin"); rec.Code != http.StatusOK {
+	if rec = get(engine, "/admin"); rec.Code != http.StatusOK {
 		t.Fatalf("admin after create: status = %d, want 200", rec.Code)
 	}
 
@@ -167,11 +167,11 @@ func TestCreateFirstUserThenRedirectsToLogin(t *testing.T) {
 func TestCreateFirstUserValidatesInput(t *testing.T) {
 	engine, users := newEngine(t)
 
-	rec := post(engine, "/setup", `{"username":"everest","password":"short"}`)
+	rec := post(engine, "/setup", `{"username":"owner","password":"short"}`)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("short password: status %d, want 400", rec.Code)
 	}
-	rec = post(engine, "/setup", `{"username":"  ","password":"everest-pass"}`)
+	rec = post(engine, "/setup", `{"username":"  ","password":"owner-pass"}`)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("blank username: status %d, want 400", rec.Code)
 	}

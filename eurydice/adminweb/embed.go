@@ -1,6 +1,4 @@
-// Package adminweb embeds and serves the server-side admin panel: a small
-// hand-written HTML/CSS/JS app at /admin that talks to the same REST API the
-// desktop client uses, authenticated with an admin login token.
+// Package adminweb serves the admin panel and first-account setup.
 package adminweb
 
 import (
@@ -8,7 +6,7 @@ import (
 	"io/fs"
 )
 
-//go:embed all:dist
+//go:embed dist/index.html dist/setup.html dist/admin.css dist/admin.js dist/setup.js
 var distFS embed.FS
 
 func assetsFS() (fs.FS, error) {

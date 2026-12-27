@@ -143,8 +143,11 @@ func TestAdminStats(t *testing.T) {
 	if got.Users != 3 || got.Admins != 1 || got.Sessions != 5 || got.ActiveSessions != 2 {
 		t.Fatalf("stats = %+v", got)
 	}
-	if got.AverageScore != 81.5 || got.SongsDoneLast7d != 3 {
+	if got.AverageScore != 81.5 || got.SongsDoneLast7d != 3 || got.ScoredSongs != 4 {
 		t.Fatalf("stats = %+v", got)
+	}
+	if len(got.Daily) != 1 || got.Daily[0] != (dailyActivityResponse{Date: "2026-01-01", Sessions: 2, Songs: 3}) {
+		t.Fatalf("daily activity = %+v", got.Daily)
 	}
 }
 
@@ -298,7 +301,7 @@ func TestChangePasswordFlow(t *testing.T) {
 		t.Fatalf("create: status %d", rec.Code)
 	}
 	carol := decode[userResponse](t, rec.Body)
-	if rec := h.post(t, "/admin/api/users/"+itoa(carol.ID)+"/force-change", admin,
+	if rec = h.post(t, "/admin/api/users/"+itoa(carol.ID)+"/force-change", admin,
 		forceChangeRequest{Required: true}); rec.Code != http.StatusNoContent {
 		t.Fatalf("force change: status %d", rec.Code)
 	}

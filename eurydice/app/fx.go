@@ -3,6 +3,8 @@
 package app
 
 import (
+	"time"
+
 	"go.uber.org/fx"
 
 	"github.com/caioeverest/orpheus/eurydice/adminweb"
@@ -22,6 +24,7 @@ import (
 )
 
 var Module = fx.Options(
+	fx.Supply(time.Now),
 	config.Module,
 	log.Module,
 	buildinfo.Module,

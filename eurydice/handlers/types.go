@@ -82,16 +82,24 @@ type usersResponse struct {
 }
 
 type statsResponse struct {
-	Users           int64   `json:"users"`
-	Admins          int64   `json:"admins"`
-	Sessions        int64   `json:"sessions"`
-	ActiveSessions  int64   `json:"activeSessions"`
-	Guests          int64   `json:"guests"`
-	Songs           int64   `json:"songs"`
-	SongsDone       int64   `json:"songsDone"`
-	SessionsLast7d  int64   `json:"sessionsLast7d"`
-	SongsDoneLast7d int64   `json:"songsDoneLast7d"`
-	AverageScore    float64 `json:"averageScore"`
+	Users           int64                   `json:"users"`
+	Admins          int64                   `json:"admins"`
+	Sessions        int64                   `json:"sessions"`
+	ActiveSessions  int64                   `json:"activeSessions"`
+	Guests          int64                   `json:"guests"`
+	Songs           int64                   `json:"songs"`
+	SongsDone       int64                   `json:"songsDone"`
+	SessionsLast7d  int64                   `json:"sessionsLast7d"`
+	SongsDoneLast7d int64                   `json:"songsDoneLast7d"`
+	AverageScore    float64                 `json:"averageScore"`
+	ScoredSongs     int64                   `json:"scoredSongs"`
+	Daily           []dailyActivityResponse `json:"daily"`
+}
+
+type dailyActivityResponse struct {
+	Date     string `json:"date"`
+	Sessions int64  `json:"sessions"`
+	Songs    int64  `json:"songs"`
 }
 
 type createUserRequest struct {

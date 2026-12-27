@@ -12,8 +12,6 @@ import (
 	"github.com/caioeverest/orpheus/eurydice/realtime"
 )
 
-var heartbeatInterval = 20 * time.Second
-
 func (r *Router) streamEvents(c *gin.Context) {
 	flusher, ok := c.Writer.(http.Flusher)
 	if !ok {
@@ -39,7 +37,7 @@ func (r *Router) streamEvents(c *gin.Context) {
 		flusher.Flush()
 	}
 
-	ticker := time.NewTicker(heartbeatInterval)
+	ticker := time.NewTicker(r.heartbeatInterval)
 	defer ticker.Stop()
 
 	ctx := c.Request.Context()

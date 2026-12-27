@@ -26,7 +26,7 @@ import (
 	"go.uber.org/fx"
 )
 
-//go:embed all:frontend/dist
+//go:embed frontend/dist
 var assets embed.FS
 
 //go:embed frontend/public/icons/icon.png frontend/public/icons/icon_v2.png
@@ -50,7 +50,7 @@ func loadIcons() app.IconAssets {
 	return icons
 }
 
-//go:embed all:ost
+//go:embed ost/[^._]*.[mM][pP]3
 var ostFS embed.FS
 
 func loadOST() embedsrv.OSTFiles {

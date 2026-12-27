@@ -11,18 +11,67 @@
 # Desktop-only assets: main.go embeds these under `//go:build !server`, so the
 # server build never references them.
 frontend/dist
-frontend/node_modules
 ost
 bin
 build
 
-# Guest deps are reinstalled in the guest-builder stage from the lockfile.
-guest/node_modules
 eurydice/guestweb/dist
 
-# Local env / scratch
-.env
-.env.local
-.env.*.local
-tmp
-everest
+# Local configuration and credentials can also live under a client directory.
+**/.env*
+**/*.env
+**/.dev.vars*
+**/.mise.local.toml
+**/mise.local.toml
+**/.npmrc
+**/.netrc
+**/.pypirc
+**/.aws
+**/.ssh
+**/.gnupg
+**/.kube
+**/.docker
+**/.wrangler
+**/credentials*.json
+**/*-credentials.json
+**/*_credentials.json
+**/service_account*.json
+**/client_secret*.json
+**/service-account*.json
+**/*-firebase-adminsdk-*.json
+**/secrets.*
+**/*.secret
+**/*.pem
+**/*.key
+**/*.p8
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/*.mobileprovision
+**/*.provisionprofile
+**/id_rsa
+**/id_ed25519
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/*.dump
+**/*.sql.bak
+**/*.ovpn
+**/*.sql.gz
+**/*.tfstate*
+**/*.tfvars
+**/*.har
+**/*.bak
+**/*.log
+**/node_modules
+**/.codex
+**/.claude
+**/.agents
+**/.pi
+**/.cursor
+**/.DS_Store
+**/.githooks
+**/.gitleaks.toml
+**/tmp
+**/everest

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Set up · Hades</title>
+    <link rel="stylesheet" href="/admin/assets/admin.css" />
+  </head>
+  <body>
+    <main id="auth">
+      <div class="sleeve" aria-hidden="true">
+        <div class="record">
+          <div class="label"><i></i>Orpheus</div>
+        </div>
+      </div>
+      <div class="account">
+        <span class="brand"
+          ><svg
+            width="34"
+            height="32"
+            viewBox="0 0 34 32"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M3 13v6M10 7v18M17 3v26M24 10v12M31 14v4"
+              stroke="currentColor"
+              stroke-width="4.5"
+              stroke-linecap="round"
+            /></svg
+          >Hades</span
+        >
+        <h1>Create your admin account</h1>
+        <p>This account will manage users and karaoke sessions.</p>
+        <form id="setup-form" method="post">
+          <label
+            >Username<input
+              id="username"
+              name="username"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              required
+              pattern=".*\S.*"
+          /></label>
+          <label
+            >Password<input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              required
+              minlength="8"
+              aria-describedby="hint"
+          /></label>
+          <small id="hint">Use at least 8 characters.</small
+          ><label
+            >Confirm password<input
+              id="confirm"
+              type="password"
+              autocomplete="new-password"
+              required
+              minlength="8"
+          /></label>
+          <div id="error" class="error" role="alert"></div>
+          <button class="primary">
+            Create account
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M4 12h16m-7-7 7 7-7 7" />
+            </svg>
+          </button>
+        </form>
+      </div>
+    </main>
+    <script src="/admin/assets/setup.js"></script>
+  </body>
+</html>

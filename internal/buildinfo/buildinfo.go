@@ -6,6 +6,7 @@ import (
 	"strings"
 )
 
+// Mode can be set with -ldflags -X.
 var Mode string
 
 //go:embed version.txt
@@ -24,7 +25,11 @@ func New() Info {
 	if version == "" {
 		version = strings.TrimSpace(versionFile)
 	}
-	return Info{Mode: Mode, Version: version}
+	mode := Mode
+	if mode == "" {
+		mode = defaultMode
+	}
+	return Info{Mode: mode, Version: version}
 }
 
 func (i Info) String() string {

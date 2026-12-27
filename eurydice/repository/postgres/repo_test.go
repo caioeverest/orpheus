@@ -61,8 +61,8 @@ func TestSessionLifecycle(t *testing.T) {
 	if err != nil || active.ID != s.ID || active.Locale != "pt-BR" {
 		t.Fatalf("lookup by token = %+v, %v", active, err)
 	}
-	if hash, err := repo.HostTokenHash(ctx, s.ID); err != nil || hash != "host-hash" {
-		t.Fatalf("host hash = %q, %v", hash, err)
+	if hash, hashErr := repo.HostTokenHash(ctx, s.ID); hashErr != nil || hash != "host-hash" {
+		t.Fatalf("host hash = %q, %v", hash, hashErr)
 	}
 
 	ended, err := repo.End(ctx, s.ID)
@@ -191,17 +191,17 @@ func TestQueueSharesSongBetweenGuests(t *testing.T) {
 	if err != nil {
 		t.Fatalf("upsert amanda: %v", err)
 	}
-	caio, err := guests.Upsert(ctx, sess.ID, "device-b", "Caio")
+	leo, err := guests.Upsert(ctx, sess.ID, "device-b", "Leo")
 	if err != nil {
-		t.Fatalf("upsert caio: %v", err)
+		t.Fatalf("upsert leo: %v", err)
 	}
 
 	shared, err := queue.Add(ctx, domain.QueueItem{
 		SessionID:         sess.ID,
 		GuestID:           &amanda.ID,
-		CompanionGuestIDs: []int64{caio.ID},
+		CompanionGuestIDs: []int64{leo.ID},
 		VideoID:           "v1",
-		SingerName:        domain.JoinSingers([]string{"Amanda", "Caio"}),
+		SingerName:        domain.JoinSingers([]string{"Amanda", "Leo"}),
 	})
 	if err != nil {
 		t.Fatalf("add shared: %v", err)
@@ -213,8 +213,8 @@ func TestQueueSharesSongBetweenGuests(t *testing.T) {
 	if got.GuestID == nil || *got.GuestID != amanda.ID {
 		t.Fatalf("guestId = %v, want %d", got.GuestID, amanda.ID)
 	}
-	if len(got.CompanionGuestIDs) != 1 || got.CompanionGuestIDs[0] != caio.ID {
-		t.Fatalf("companionGuestIds = %v, want [%d]", got.CompanionGuestIDs, caio.ID)
+	if len(got.CompanionGuestIDs) != 1 || got.CompanionGuestIDs[0] != leo.ID {
+		t.Fatalf("companionGuestIds = %v, want [%d]", got.CompanionGuestIDs, leo.ID)
 	}
 
 	solo, err := queue.Add(ctx, domain.QueueItem{SessionID: sess.ID, VideoID: "v2", SingerName: "Nina"})
@@ -238,9 +238,9 @@ func TestQueueClaimUnattributedItems(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
-	caio, err := guests.Upsert(ctx, sess.ID, "device-b", "Caio")
+	leo, err := guests.Upsert(ctx, sess.ID, "device-b", "Leo")
 	if err != nil {
-		t.Fatalf("upsert caio: %v", err)
+		t.Fatalf("upsert leo: %v", err)
 	}
 
 	claimed, err := queue.Add(ctx, domain.QueueItem{SessionID: sess.ID, VideoID: "v3", SingerName: "Bruno"})
@@ -252,7 +252,7 @@ func TestQueueClaimUnattributedItems(t *testing.T) {
 		t.Fatalf("add other: %v", err)
 	}
 
-	n, err := queue.ClaimUnattributed(ctx, sess.ID, caio.ID, "bruno")
+	n, err := queue.ClaimUnattributed(ctx, sess.ID, leo.ID, "bruno")
 	if err != nil {
 		t.Fatalf("claim: %v", err)
 	}
@@ -260,15 +260,15 @@ func TestQueueClaimUnattributedItems(t *testing.T) {
 		t.Fatalf("claimed %d rows, want 1", n)
 	}
 	got, _ := queue.Get(ctx, claimed.ID)
-	if got.GuestID == nil || *got.GuestID != caio.ID {
-		t.Fatalf("claimed guestId = %v, want %d", got.GuestID, caio.ID)
+	if got.GuestID == nil || *got.GuestID != leo.ID {
+		t.Fatalf("claimed guestId = %v, want %d", got.GuestID, leo.ID)
 	}
 	got, _ = queue.Get(ctx, other.ID)
 	if got.GuestID != nil {
 		t.Fatalf("unrelated item claimed by %v", got.GuestID)
 	}
 	// Already-owned rows are never re-claimed.
-	if n, err = queue.ClaimUnattributed(ctx, sess.ID, caio.ID, "Bruno"); err != nil || n != 0 {
+	if n, err = queue.ClaimUnattributed(ctx, sess.ID, leo.ID, "Bruno"); err != nil || n != 0 {
 		t.Fatalf("second claim = %d, %v; want 0, nil", n, err)
 	}
 }
@@ -325,16 +325,16 @@ func TestGuestListBySession(t *testing.T) {
 		t.Fatalf("create other session: %v", err)
 	}
 
-	if _, err := guests.Upsert(ctx, sess.ID, "device-1", "Ana"); err != nil {
+	if _, err = guests.Upsert(ctx, sess.ID, "device-1", "Ana"); err != nil {
 		t.Fatalf("upsert first: %v", err)
 	}
-	if _, err := guests.Upsert(ctx, sess.ID, "device-2", "Bob"); err != nil {
+	if _, err = guests.Upsert(ctx, sess.ID, "device-2", "Bob"); err != nil {
 		t.Fatalf("upsert second: %v", err)
 	}
-	if _, err := guests.Upsert(ctx, sess.ID, "device-1", "Ana Maria"); err != nil {
+	if _, err = guests.Upsert(ctx, sess.ID, "device-1", "Ana Maria"); err != nil {
 		t.Fatalf("rename first: %v", err)
 	}
-	if _, err := guests.Upsert(ctx, other.ID, "device-3", "Cleo"); err != nil {
+	if _, err = guests.Upsert(ctx, other.ID, "device-3", "Cleo"); err != nil {
 		t.Fatalf("upsert other session: %v", err)
 	}
 
@@ -353,7 +353,7 @@ func seedPlayedSession(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	ctx := context.Background()
 	owner, err := NewUserRepo(pool).Create(ctx, domain.User{
-		Username: "everest", PasswordHash: "x", Role: domain.RoleAdmin,
+		Username: "owner", PasswordHash: "x", Role: domain.RoleAdmin,
 	})
 	if err != nil {
 		t.Fatalf("create user: %v", err)
@@ -388,10 +388,30 @@ func TestSystemStatsAggregates(t *testing.T) {
 		Sessions: 1, ActiveSessions: 1,
 		Guests: 1, Songs: 1, SongsDone: 1,
 		SessionsLast7d: 1, SongsDoneLast7d: 1,
-		AverageScore: 90,
+		AverageScore: 90, ScoredSongs: 1,
 	}
-	if got != want {
+	if len(got.Daily) != 30 || got.Daily[29].Songs != 1 || got.Daily[29].Sessions != 1 || got.Daily[0].Date >= got.Daily[29].Date {
+		t.Fatalf("daily activity = %+v", got.Daily)
+	}
+	got.Daily = nil
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("stats = %+v, want %+v", got, want)
+	}
+}
+
+func TestDailyActivityExcludesSkippedSongs(t *testing.T) {
+	pool := newTestPool(t)
+	seedPlayedSession(t, pool)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `UPDATE queue_items SET status = 'skipped'`); err != nil {
+		t.Fatal(err)
+	}
+	got, err := NewStatsRepo(pool).Stats(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.SongsDoneLast7d != 0 || got.ScoredSongs != 0 || got.Daily[29].Songs != 0 {
+		t.Fatalf("skipped song counted: %+v", got)
 	}
 }
 
@@ -402,7 +422,16 @@ func TestSystemStatsOnEmptyDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stats: %v", err)
 	}
-	if got != (domain.SystemStats{}) {
+	if len(got.Daily) != 30 {
+		t.Fatalf("daily buckets = %d", len(got.Daily))
+	}
+	for _, day := range got.Daily {
+		if day.Date == "" || day.Sessions != 0 || day.Songs != 0 {
+			t.Fatalf("unexpected activity: %+v", day)
+		}
+	}
+	got.Daily = nil
+	if !reflect.DeepEqual(got, domain.SystemStats{}) {
 		t.Fatalf("empty database stats = %+v, want zeroes", got)
 	}
 }
