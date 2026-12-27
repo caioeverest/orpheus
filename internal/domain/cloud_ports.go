@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// ErrGuestNotFound is returned when a guest lookup matches no row.
 var ErrGuestNotFound = errors.New("guest not found")
 
 // ErrGuestNameTaken is returned when another guest in the same session already
@@ -24,14 +23,12 @@ type Guest struct {
 }
 
 type GuestRepository interface {
-	// Upsert creates or renames the guest for (sessionID, deviceUUID).
 	Upsert(ctx context.Context, sessionID int64, deviceUUID, name string) (Guest, error)
-	Get(ctx context.Context, id int64) (Guest, error)
+	Get(ctx context.Context, sessionID, id int64) (Guest, error)
 	// Resolve returns the guest for (sessionID, deviceUUID), ErrGuestNotFound
 	// when the device has not joined the session.
 	Resolve(ctx context.Context, sessionID int64, deviceUUID string) (Guest, error)
-	ListPendingItems(ctx context.Context, guestID int64) ([]QueueItem, error)
-	// ListBySession returns every guest who joined the session, oldest first.
+	// ListBySession returns guests in joining order.
 	ListBySession(ctx context.Context, sessionID int64) ([]Guest, error)
 }
 

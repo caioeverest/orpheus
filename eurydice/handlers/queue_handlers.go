@@ -44,97 +44,25 @@ func (r *Router) appendQueue(c *gin.Context) {
 		return
 	}
 
-	var singer string
-	var guestID *int64
-	switch {
-	case roleOf(c) == roleGuest:
-		guest, err := r.guests.Resolve(c.Request.Context(), sessionID, req.DeviceUUID)
-		if err != nil {
-			r.fail(c, err)
-			return
-		}
-		guestID = &guest.ID
-		singer = req.SingerName
-		if singer == "" {
-			singer = guest.Name
-		}
-	case req.GuestID != nil:
-		guest, err := r.guestByID(c, sessionID, *req.GuestID)
-		if err != nil {
-			r.fail(c, err)
-			return
-		}
-		guestID = &guest.ID
-		singer = guest.Name
-	default:
-		singer = req.SingerName
-	}
-
-	companions, err := r.companionSingers(c, sessionID, guestID, req.CompanionGuestIDs)
+	actor, err := r.actorFor(c, req.DeviceUUID)
 	if err != nil {
 		r.fail(c, err)
 		return
 	}
-	companionIDs := make([]int64, 0, len(companions))
-	singers := make([]string, 0, len(companions)+1)
-	if singer != "" {
-		singers = append(singers, singer)
-	}
-	for _, g := range companions {
-		companionIDs = append(companionIDs, g.ID)
-		singers = append(singers, g.Name)
-	}
-
-	item, err := r.queue.Add(c.Request.Context(), sessionID, usecase.AddInput{
+	item, err := r.queue.Add(c.Request.Context(), sessionID, actor, usecase.AddInput{
 		VideoID:           req.VideoID,
 		Title:             req.Title,
 		Artist:            req.Artist,
 		ArtworkURL:        req.ArtworkURL,
-		SingerName:        domain.JoinSingers(singers),
-		GuestID:           guestID,
-		CompanionGuestIDs: companionIDs,
+		SingerName:        req.SingerName,
+		GuestID:           req.GuestID,
+		CompanionGuestIDs: req.CompanionGuestIDs,
 	})
 	if err != nil {
 		r.fail(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, toQueueItemResponse(item))
-}
-
-func (r *Router) guestByID(c *gin.Context, sessionID, id int64) (domain.Guest, error) {
-	g, err := r.guests.Get(c.Request.Context(), id)
-	if err != nil {
-		return domain.Guest{}, err
-	}
-	if g.SessionID != sessionID {
-		return domain.Guest{}, domain.ErrGuestNotFound
-	}
-	return g, nil
-}
-
-func (r *Router) companionSingers(
-	c *gin.Context, sessionID int64, primaryID *int64, ids []int64,
-) ([]domain.Guest, error) {
-	seen := make(map[int64]bool, len(ids)+1)
-	if primaryID != nil {
-		seen[*primaryID] = true
-	}
-	out := make([]domain.Guest, 0, len(ids))
-	for _, id := range ids {
-		if seen[id] {
-			continue
-		}
-		g, err := r.guestByID(c, sessionID, id)
-		if err != nil {
-			return nil, err
-		}
-		seen[id] = true
-		out = append(out, g)
-	}
-	if len(out) > domain.MaxSingers-1 {
-		return nil, domain.ErrValidation
-	}
-	return out, nil
 }
 
 func (r *Router) patchQueueItem(c *gin.Context) {
@@ -229,5 +157,5 @@ func (r *Router) actorFor(c *gin.Context, deviceUUID string) (usecase.Actor, err
 	if err != nil {
 		return usecase.Actor{}, err
 	}
-	return usecase.Actor{GuestID: &guest.ID}, nil
+	return usecase.Actor{Guest: &guest}, nil
 }

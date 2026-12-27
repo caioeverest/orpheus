@@ -28,7 +28,6 @@ type harness struct {
 	engine      *gin.Engine
 	store       *testutil.Sessions
 	queue       *testutil.Queue
-	guests      *fakeGuestRepo
 	hub         *realtime.Hub
 	users       *fakeUserStore
 	manageAuth  *usecase.ManageAuth
@@ -43,7 +42,7 @@ func newHarness(t *testing.T) *harness {
 
 	store := testutil.NewSessions()
 	queue := testutil.NewQueue()
-	guests := newFakeGuestRepo()
+	guests := testutil.NewGuests()
 	hub := realtime.NewHub(queue, store, zap.NewNop())
 	users := newFakeUserStore()
 
@@ -64,7 +63,7 @@ func newHarness(t *testing.T) *harness {
 			AverageScore: 81.5,
 		}}),
 		usecase.NewManageSession(store, hub),
-		usecase.NewManageQueue(queue, hub),
+		usecase.NewManageQueue(queue, guests, hub),
 		usecase.NewManageGuest(guests, queue, hub),
 		usecase.NewSearchSongs(fakeSearcher{}, fakeMetadata{}),
 		usecase.NewGetLeaderboard(queue, guests),
@@ -80,7 +79,6 @@ func newHarness(t *testing.T) *harness {
 		engine:      engine,
 		store:       store,
 		queue:       queue,
-		guests:      guests,
 		hub:         hub,
 		users:       users,
 		manageAuth:  manageAuth,

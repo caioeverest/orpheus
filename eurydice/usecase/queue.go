@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"slices"
 
 	"github.com/caioeverest/orpheus/internal/domain"
 )
@@ -17,40 +18,79 @@ type AddInput struct {
 }
 
 type Actor struct {
-	IsHost  bool
-	GuestID *int64
+	IsHost bool
+	Guest  *domain.Guest
 }
 
 func (a Actor) owns(item domain.QueueItem) bool {
-	return a.GuestID != nil && item.GuestID != nil && *a.GuestID == *item.GuestID
+	return a.Guest != nil && a.Guest.SessionID == item.SessionID && item.GuestID != nil && a.Guest.ID == *item.GuestID
 }
 
 type ManageQueue struct {
 	queue    domain.QueueRepository
+	guests   domain.GuestRepository
 	notifier domain.Notifier
 }
 
-func NewManageQueue(queue domain.QueueRepository, notifier domain.Notifier) *ManageQueue {
-	return &ManageQueue{queue: queue, notifier: notifier}
+func NewManageQueue(queue domain.QueueRepository, guests domain.GuestRepository, notifier domain.Notifier) *ManageQueue {
+	return &ManageQueue{queue: queue, guests: guests, notifier: notifier}
 }
 
-func (m *ManageQueue) Add(ctx context.Context, sessionID int64, in AddInput) (domain.QueueItem, error) {
-	item, err := m.queue.Add(ctx, domain.QueueItem{
-		SessionID:         sessionID,
-		GuestID:           in.GuestID,
-		CompanionGuestIDs: in.CompanionGuestIDs,
-		VideoID:           in.VideoID,
-		Title:             in.Title,
-		Artist:            in.Artist,
-		ArtworkURL:        in.ArtworkURL,
-		SingerName:        in.SingerName,
-		Status:            domain.StatusQueued,
-	})
+func (m *ManageQueue) Add(ctx context.Context, sessionID int64, actor Actor, in AddInput) (domain.QueueItem, error) {
+	item := domain.QueueItem{
+		SessionID:  sessionID,
+		VideoID:    in.VideoID,
+		Title:      in.Title,
+		Artist:     in.Artist,
+		ArtworkURL: in.ArtworkURL,
+		SingerName: in.SingerName,
+		GuestID:    in.GuestID,
+		Status:     domain.StatusQueued,
+	}
+
+	switch {
+	case !actor.IsHost:
+		if actor.Guest == nil || actor.Guest.SessionID != sessionID {
+			return domain.QueueItem{}, domain.ErrPermissionDenied
+		}
+		item.GuestID = &actor.Guest.ID
+		if item.SingerName == "" {
+			item.SingerName = actor.Guest.Name
+		}
+	case item.GuestID != nil:
+		lead, err := m.guests.Get(ctx, sessionID, *item.GuestID)
+		if err != nil {
+			return domain.QueueItem{}, err
+		}
+		item.SingerName = lead.Name
+	}
+
+	names := make([]string, 0, domain.MaxSingers)
+	if item.SingerName != "" {
+		names = append(names, item.SingerName)
+	}
+	for _, id := range in.CompanionGuestIDs {
+		if (item.GuestID != nil && *item.GuestID == id) || slices.Contains(item.CompanionGuestIDs, id) {
+			continue
+		}
+		if len(item.CompanionGuestIDs) >= domain.MaxSingers-1 {
+			return domain.QueueItem{}, domain.ErrValidation
+		}
+		guest, err := m.guests.Get(ctx, sessionID, id)
+		if err != nil {
+			return domain.QueueItem{}, err
+		}
+		item.CompanionGuestIDs = append(item.CompanionGuestIDs, id)
+		names = append(names, guest.Name)
+	}
+	item.SingerName = domain.JoinSingers(names)
+
+	added, err := m.queue.Add(ctx, item)
 	if err != nil {
 		return domain.QueueItem{}, err
 	}
 	m.notifier.QueueChanged(sessionID)
-	return item, nil
+	return added, nil
 }
 
 func (m *ManageQueue) List(ctx context.Context, sessionID int64) ([]domain.QueueItem, error) {

@@ -48,17 +48,10 @@ func (m *ManageGuest) Join(
 	return g, nil
 }
 
-// List returns every guest who joined the session, oldest first.
 func (m *ManageGuest) List(ctx context.Context, sessionID int64) ([]domain.Guest, error) {
 	return m.guests.ListBySession(ctx, sessionID)
 }
 
-// Get looks up a guest by id, used to attribute host-added songs.
-func (m *ManageGuest) Get(ctx context.Context, id int64) (domain.Guest, error) {
-	return m.guests.Get(ctx, id)
-}
-
-// Resolve looks up the guest behind a device UUID for an existing session.
 func (m *ManageGuest) Resolve(
 	ctx context.Context, sessionID int64, deviceUUID string,
 ) (domain.Guest, error) {
@@ -66,9 +59,5 @@ func (m *ManageGuest) Resolve(
 	if deviceUUID == "" {
 		return domain.Guest{}, domain.ErrValidation
 	}
-	g, err := m.guests.Resolve(ctx, sessionID, deviceUUID)
-	if err != nil {
-		return domain.Guest{}, err
-	}
-	return g, nil
+	return m.guests.Resolve(ctx, sessionID, deviceUUID)
 }

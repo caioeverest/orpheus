@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/caioeverest/orpheus/internal/domain"
@@ -43,15 +43,15 @@ func (r *SessionRepo) GetBySessionToken(
 }
 
 func (r *SessionRepo) HostTokenHash(ctx context.Context, id int64) (string, error) {
-	var hash pgtype.Text
+	var hash string
 	if err := r.pool.QueryRow(ctx,
-		`SELECT host_token_hash FROM sessions WHERE id = $1`, id).Scan(&hash); err != nil {
+		`SELECT COALESCE(host_token_hash, '') FROM sessions WHERE id = $1`, id).Scan(&hash); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", domain.ErrSessionNotFound
 		}
 		return "", fmt.Errorf("host token hash: %w", err)
 	}
-	return hash.String, nil
+	return hash, nil
 }
 
 func (r *SessionRepo) End(ctx context.Context, id int64) (domain.Session, error) {
@@ -74,11 +74,11 @@ func (r *SessionRepo) ListSummaries(
 	limit = clampLimit(limit)
 
 	var (
-		cursorAt pgtype.Timestamptz
+		cursorAt *time.Time
 		cursorID int64
 	)
 	if after != nil {
-		cursorAt = pgtype.Timestamptz{Time: after.StartedAt, Valid: true}
+		cursorAt = &after.StartedAt
 		cursorID = after.ID
 	}
 
@@ -101,26 +101,14 @@ func (r *SessionRepo) ListSummaries(
 	if err != nil {
 		return domain.SessionSummaryPage{}, fmt.Errorf("list session summaries: %w", err)
 	}
-	defer rows.Close()
-
-	summaries := make([]domain.SessionSummary, 0, limit+1)
-	for rows.Next() {
-		var (
-			sum   domain.SessionSummary
-			ended pgtype.Timestamptz
-		)
-		if err := rows.Scan(&sum.ID, &sum.StartedAt, &ended,
-			&sum.SongCount, &sum.DoneCount, &sum.GuestCount, &sum.OwnerUsername); err != nil {
-			return domain.SessionSummaryPage{}, fmt.Errorf("scan session summary: %w", err)
-		}
-		if ended.Valid {
-			t := ended.Time
-			sum.EndedAt = &t
-		}
-		summaries = append(summaries, sum)
-	}
-	if err := rows.Err(); err != nil {
-		return domain.SessionSummaryPage{}, fmt.Errorf("iterate session summaries: %w", err)
+	summaries, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.SessionSummary, error) {
+		var sum domain.SessionSummary
+		err := row.Scan(&sum.ID, &sum.StartedAt, &sum.EndedAt,
+			&sum.SongCount, &sum.DoneCount, &sum.GuestCount, &sum.OwnerUsername)
+		return sum, err
+	})
+	if err != nil {
+		return domain.SessionSummaryPage{}, fmt.Errorf("read session summaries: %w", err)
 	}
 
 	page := domain.SessionSummaryPage{Summaries: summaries}
@@ -133,18 +121,12 @@ func (r *SessionRepo) ListSummaries(
 }
 
 func scanSession(row pgx.Row) (domain.Session, error) {
-	var (
-		sess  domain.Session
-		ended pgtype.Timestamptz
-	)
-	if err := row.Scan(&sess.ID, &sess.StartedAt, &ended, &sess.Locale, &sess.OwnerID); err != nil {
+	var sess domain.Session
+	if err := row.Scan(&sess.ID, &sess.StartedAt, &sess.EndedAt, &sess.Locale, &sess.OwnerID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Session{}, domain.ErrSessionNotFound
 		}
 		return domain.Session{}, fmt.Errorf("scan session: %w", err)
-	}
-	if ended.Valid {
-		sess.EndedAt = &ended.Time
 	}
 	return sess, nil
 }

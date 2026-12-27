@@ -166,68 +166,6 @@ func (r *fakeTokenRepo) DeleteExpired(_ context.Context) error {
 	return nil
 }
 
-type fakeGuestRepo struct {
-	seq  int64
-	rows map[int64]domain.Guest
-}
-
-func newFakeGuestRepo() *fakeGuestRepo {
-	return &fakeGuestRepo{rows: map[int64]domain.Guest{}}
-}
-
-func (r *fakeGuestRepo) Upsert(
-	_ context.Context, sessionID int64, deviceUUID, name string,
-) (domain.Guest, error) {
-	for id, g := range r.rows {
-		if g.SessionID == sessionID && g.DeviceUUID == deviceUUID {
-			g.Name = name
-			r.rows[id] = g
-			return g, nil
-		}
-	}
-	r.seq++
-	g := domain.Guest{
-		ID: r.seq, SessionID: sessionID, DeviceUUID: deviceUUID,
-		Name: name, CreatedAt: time.Now(),
-	}
-	r.rows[g.ID] = g
-	return g, nil
-}
-
-func (r *fakeGuestRepo) Get(_ context.Context, id int64) (domain.Guest, error) {
-	g, ok := r.rows[id]
-	if !ok {
-		return domain.Guest{}, domain.ErrGuestNotFound
-	}
-	return g, nil
-}
-
-func (r *fakeGuestRepo) Resolve(
-	_ context.Context, sessionID int64, deviceUUID string,
-) (domain.Guest, error) {
-	for _, g := range r.rows {
-		if g.SessionID == sessionID && g.DeviceUUID == deviceUUID {
-			return g, nil
-		}
-	}
-	return domain.Guest{}, domain.ErrGuestNotFound
-}
-
-func (r *fakeGuestRepo) ListPendingItems(_ context.Context, _ int64) ([]domain.QueueItem, error) {
-	return nil, nil
-}
-
-func (r *fakeGuestRepo) ListBySession(_ context.Context, sessionID int64) ([]domain.Guest, error) {
-	out := make([]domain.Guest, 0)
-	for _, g := range r.rows {
-		if g.SessionID == sessionID {
-			out = append(out, g)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out, nil
-}
-
 type fakeSearcher struct{}
 
 func (fakeSearcher) Search(_ context.Context, _ string, _ int) ([]domain.VideoCandidate, error) {

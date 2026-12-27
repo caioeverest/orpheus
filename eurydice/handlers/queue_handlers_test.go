@@ -119,6 +119,25 @@ func TestGuestCannotAttributeSongToSomeoneElse(t *testing.T) {
 	}
 }
 
+func TestQueueRejectsSingersFromAnotherSession(t *testing.T) {
+	h := newHarness(t)
+	id, _, host := h.createSession(t)
+	other, token, _ := h.createSession(t)
+	guest := h.joinGuest(t, other, token, "device-a", "Amanda")
+	for _, song := range []addQueueRequest{
+		{VideoID: "v1", GuestID: &guest},
+		{VideoID: "v2", SingerName: "Ana", CompanionGuestIDs: []int64{guest}},
+	} {
+		rec := h.do(t, http.MethodPost, "/sessions/"+itoa(id)+"/queue", reqOpts{bearer: host, body: song})
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("status %d, want 404", rec.Code)
+		}
+	}
+	if len(h.queue.Rows) != 0 {
+		t.Fatal("unexpected queued songs")
+	}
+}
+
 func TestSharedSongDropsRepeatsAndCapsAtMaxSingers(t *testing.T) {
 	h := newHarness(t)
 	id, sessionToken, _ := h.createSession(t)
@@ -131,7 +150,7 @@ func TestSharedSongDropsRepeatsAndCapsAtMaxSingers(t *testing.T) {
 	// The caller repeating itself as a companion is dropped, not rejected.
 	item := h.appendRaw(t, id, sessionToken, addQueueRequest{
 		VideoID: "vid", Title: "t", SingerName: "Amanda", DeviceUUID: "device-a",
-		CompanionGuestIDs: []int64{amanda, others[0]},
+		CompanionGuestIDs: []int64{amanda, others[0], others[0]},
 	})
 	if len(item.CompanionGuestIDs) != 1 || item.CompanionGuestIDs[0] != others[0] {
 		t.Fatalf("companionGuestIds = %v, want [%d]", item.CompanionGuestIDs, others[0])

@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/caioeverest/orpheus/internal/domain"
@@ -59,8 +58,9 @@ func (r *QueueRepo) ListBySession(ctx context.Context, sessionID int64) ([]domai
 	if err != nil {
 		return nil, fmt.Errorf("list queue: %w", err)
 	}
-	defer rows.Close()
-	return collectQueueItems(rows)
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.QueueItem, error) {
+		return scanQueueItem(row)
+	})
 }
 
 func (r *QueueRepo) Reorder(ctx context.Context, sessionID int64, orderedIDs []int64) error {
@@ -125,47 +125,15 @@ func (r *QueueRepo) ClaimUnattributed(
 	return tag.RowsAffected(), nil
 }
 
-func collectQueueItems(rows pgx.Rows) ([]domain.QueueItem, error) {
-	var out []domain.QueueItem
-	for rows.Next() {
-		item, err := scanQueueItem(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, item)
-	}
-	return out, rows.Err()
-}
-
 func scanQueueItem(row pgx.Row) (domain.QueueItem, error) {
-	var (
-		item       domain.QueueItem
-		guestID    pgtype.Int8
-		companions []int64
-		status     string
-		score      pgtype.Int4
-		sungAt     pgtype.Timestamptz
-	)
-	if err := row.Scan(&item.ID, &item.SessionID, &guestID, &companions, &item.Position,
+	var item domain.QueueItem
+	if err := row.Scan(&item.ID, &item.SessionID, &item.GuestID, &item.CompanionGuestIDs, &item.Position,
 		&item.VideoID, &item.Title, &item.Artist, &item.ArtworkURL,
-		&item.SingerName, &status, &score, &sungAt); err != nil {
+		&item.SingerName, &item.Status, &item.Score, &item.SungAt); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.QueueItem{}, domain.ErrQueueItemNotFound
 		}
 		return domain.QueueItem{}, fmt.Errorf("scan queue item: %w", err)
-	}
-	if guestID.Valid {
-		v := guestID.Int64
-		item.GuestID = &v
-	}
-	item.CompanionGuestIDs = companions
-	item.Status = domain.QueueStatus(status)
-	if score.Valid {
-		v := int(score.Int32)
-		item.Score = &v
-	}
-	if sungAt.Valid {
-		item.SungAt = &sungAt.Time
 	}
 	return item, nil
 }

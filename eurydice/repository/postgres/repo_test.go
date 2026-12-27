@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"reflect"
 	"strconv"
 	"testing"
 
@@ -136,29 +137,42 @@ func TestQueueAddReorderAndRemove(t *testing.T) {
 }
 
 func TestQueuePlayback(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	pool := newTestPool(t)
 	queue := NewQueueRepo(pool)
 	sess, a, _ := seedQueue(t, pool)
+	for _, step := range []struct {
+		status   domain.QueueStatus
+		score    *int
+		finished bool
+	}{
+		{domain.StatusPlaying, nil, false},
+		{domain.StatusSkipped, nil, true},
+		{domain.StatusDone, new(87), true},
+	} {
+		if err := queue.UpdatePlayback(ctx, sess.ID, a.ID, step.status, step.score); err != nil {
+			t.Fatal(err)
+		}
+		got, err := queue.Get(ctx, a.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Status != step.status || (got.SungAt != nil) != step.finished || !reflect.DeepEqual(got.Score, step.score) {
+			t.Fatalf("after %s: %+v", step.status, got)
+		}
+	}
+}
 
+func TestPlaybackRejectsOtherSession(t *testing.T) {
+	ctx := t.Context()
+	pool := newTestPool(t)
+	queue := NewQueueRepo(pool)
+	sess, a, _ := seedQueue(t, pool)
 	if err := queue.UpdatePlayback(ctx, sess.ID+1, a.ID, domain.StatusDone, new(42)); !errors.Is(err, domain.ErrQueueItemNotFound) {
 		t.Fatalf("wrong session: %v", err)
 	}
 	if got, err := queue.Get(ctx, a.ID); err != nil || got.Status != domain.StatusQueued || got.Score != nil || got.SungAt != nil {
 		t.Fatalf("queue item changed: %+v, err = %v", got, err)
-	}
-	if err := queue.UpdatePlayback(ctx, sess.ID, a.ID, domain.StatusDone, new(87)); err != nil {
-		t.Fatal(err)
-	}
-	got, err := queue.Get(ctx, a.ID)
-	if err != nil {
-		t.Fatalf("get a: %v", err)
-	}
-	if got.Score == nil || *got.Score != 87 {
-		t.Fatalf("score = %v, want 87", got.Score)
-	}
-	if got.Status != domain.StatusDone || got.SungAt == nil {
-		t.Fatalf("status/sungAt = %q/%v", got.Status, got.SungAt)
 	}
 }
 
@@ -259,12 +273,11 @@ func TestQueueClaimUnattributedItems(t *testing.T) {
 	}
 }
 
-func TestGuestUpsertAndPendingItems(t *testing.T) {
+func TestGuestUpsertAndSessionLookup(t *testing.T) {
 	ctx := context.Background()
 	pool := newTestPool(t)
 	sessions := NewSessionRepo(pool)
 	guests := NewGuestRepo(pool)
-	queue := NewQueueRepo(pool)
 
 	sess, err := sessions.CreateWithTokens(ctx, "hash", "token", "en", 0)
 	if err != nil {
@@ -286,30 +299,13 @@ func TestGuestUpsertAndPendingItems(t *testing.T) {
 		t.Fatalf("name = %q, want Mariana", again.Name)
 	}
 
-	pending, err := queue.Add(ctx, domain.QueueItem{SessionID: sess.ID, GuestID: &g.ID, VideoID: "v1"})
-	if err != nil {
-		t.Fatalf("add pending: %v", err)
+	if got, err := guests.Get(ctx, sess.ID, g.ID); err != nil || got.Name != again.Name {
+		t.Fatalf("Get = %+v, %v", got, err)
 	}
-	sung, err := queue.Add(ctx, domain.QueueItem{SessionID: sess.ID, GuestID: &g.ID, VideoID: "v2"})
-	if err != nil {
-		t.Fatalf("add sung: %v", err)
+	if _, err := guests.Get(ctx, sess.ID+1, g.ID); !errors.Is(err, domain.ErrGuestNotFound) {
+		t.Fatalf("Get outside session = %v, want ErrGuestNotFound", err)
 	}
-	if err := queue.UpdatePlayback(ctx, sess.ID, sung.ID, domain.StatusDone, nil); err != nil {
-		t.Fatalf("set done: %v", err)
-	}
-
-	items, err := guests.ListPendingItems(ctx, g.ID)
-	if err != nil {
-		t.Fatalf("list pending: %v", err)
-	}
-	if len(items) != 1 || items[0].ID != pending.ID {
-		t.Fatalf("pending = %+v, want only %d", items, pending.ID)
-	}
-	if items[0].GuestID == nil || *items[0].GuestID != g.ID {
-		t.Fatalf("guest id not round-tripped: %+v", items[0].GuestID)
-	}
-
-	if _, err := guests.Get(ctx, 9999); !errors.Is(err, domain.ErrGuestNotFound) {
+	if _, err := guests.Get(ctx, sess.ID, 9999); !errors.Is(err, domain.ErrGuestNotFound) {
 		t.Fatalf("Get missing = %v, want ErrGuestNotFound", err)
 	}
 }

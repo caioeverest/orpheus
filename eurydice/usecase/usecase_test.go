@@ -3,7 +3,6 @@ package usecase
 import (
 	"context"
 	"errors"
-	"sort"
 	"testing"
 
 	"github.com/caioeverest/orpheus/eurydice/internal/testutil"
@@ -17,68 +16,6 @@ type fakeNotifier struct {
 
 func (f *fakeNotifier) QueueChanged(int64)   { f.queue++ }
 func (f *fakeNotifier) SessionChanged(int64) { f.session++ }
-
-type fakeGuestRepo struct {
-	rows map[int64]domain.Guest
-}
-
-func newFakeGuestRepo() *fakeGuestRepo {
-	return &fakeGuestRepo{rows: map[int64]domain.Guest{}}
-}
-
-func (r *fakeGuestRepo) seed(id, sessionID int64, name string) domain.Guest {
-	g := domain.Guest{ID: id, SessionID: sessionID, DeviceUUID: "dev-" + name, Name: name}
-	r.rows[id] = g
-	return g
-}
-
-func (r *fakeGuestRepo) Upsert(
-	_ context.Context, sessionID int64, deviceUUID, name string,
-) (domain.Guest, error) {
-	for id, g := range r.rows {
-		if g.SessionID == sessionID && g.DeviceUUID == deviceUUID {
-			g.Name = name
-			r.rows[id] = g
-			return g, nil
-		}
-	}
-	id := int64(len(r.rows) + 1)
-	return r.seed(id, sessionID, name), nil
-}
-
-func (r *fakeGuestRepo) Get(_ context.Context, id int64) (domain.Guest, error) {
-	g, ok := r.rows[id]
-	if !ok {
-		return domain.Guest{}, domain.ErrGuestNotFound
-	}
-	return g, nil
-}
-
-func (r *fakeGuestRepo) Resolve(
-	_ context.Context, sessionID int64, deviceUUID string,
-) (domain.Guest, error) {
-	for _, g := range r.rows {
-		if g.SessionID == sessionID && g.DeviceUUID == deviceUUID {
-			return g, nil
-		}
-	}
-	return domain.Guest{}, domain.ErrGuestNotFound
-}
-
-func (r *fakeGuestRepo) ListPendingItems(_ context.Context, _ int64) ([]domain.QueueItem, error) {
-	return nil, nil
-}
-
-func (r *fakeGuestRepo) ListBySession(_ context.Context, sessionID int64) ([]domain.Guest, error) {
-	out := make([]domain.Guest, 0)
-	for _, g := range r.rows {
-		if g.SessionID == sessionID {
-			out = append(out, g)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out, nil
-}
 
 func TestSessionNotifications(t *testing.T) {
 	n := &fakeNotifier{}
@@ -97,13 +34,13 @@ func TestManageQueueOperationsEmit(t *testing.T) {
 	ctx := context.Background()
 	repo := testutil.NewQueue()
 	n := &fakeNotifier{}
-	uc := NewManageQueue(repo, n)
+	uc := NewManageQueue(repo, testutil.NewGuests(), n)
 
-	a, err := uc.Add(ctx, 1, AddInput{VideoID: "v1", Title: "A", SingerName: "Ana"})
+	a, err := uc.Add(ctx, 1, Actor{IsHost: true}, AddInput{VideoID: "v1", Title: "A", SingerName: "Ana"})
 	if err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	b, _ := uc.Add(ctx, 1, AddInput{VideoID: "v2", Title: "B", SingerName: "Bob"})
+	b, _ := uc.Add(ctx, 1, Actor{IsHost: true}, AddInput{VideoID: "v2", Title: "B", SingerName: "Bob"})
 	if n.queue != 2 {
 		t.Fatalf("expected 2 QueueChanged after 2 adds, got %d", n.queue)
 	}
@@ -145,7 +82,7 @@ func TestManageQueueOperationsEmit(t *testing.T) {
 
 func TestMissingItemDoesNotNotify(t *testing.T) {
 	n := &fakeNotifier{}
-	uc := NewManageQueue(testutil.NewQueue(), n)
+	uc := NewManageQueue(testutil.NewQueue(), testutil.NewGuests(), n)
 	err := uc.UpdatePlayback(t.Context(), 1, 999, domain.StatusDone, new(50))
 	if !errors.Is(err, domain.ErrQueueItemNotFound) || n.queue != 0 {
 		t.Fatalf("missing item: err = %v, notifications = %d", err, n.queue)
@@ -164,7 +101,7 @@ func TestGetLeaderboardAggregatesAndSorts(t *testing.T) {
 	repo.Rows[5] = domain.QueueItem{ID: 5, SessionID: 7, SingerName: "Dot", Status: domain.StatusQueued, Score: new(99)}
 	repo.Rows[6] = domain.QueueItem{ID: 6, SessionID: 99, SingerName: "Eve", Status: domain.StatusDone, Score: new(100)}
 
-	board, err := NewGetLeaderboard(repo, newFakeGuestRepo()).For(ctx, 7)
+	board, err := NewGetLeaderboard(repo, testutil.NewGuests()).For(ctx, 7)
 	if err != nil {
 		t.Fatalf("For: %v", err)
 	}
@@ -182,14 +119,14 @@ func TestGetLeaderboardAggregatesAndSorts(t *testing.T) {
 func TestGetLeaderboardCreditsEverySinger(t *testing.T) {
 	ctx := context.Background()
 	repo := testutil.NewQueue()
-	guests := newFakeGuestRepo()
-	guests.seed(1, 7, "Amanda")
-	guests.seed(2, 7, "Caio")
-	guests.seed(3, 7, "Duda")
+	guests := testutil.NewGuests()
+	for _, name := range []string{"Amanda", "Caio", "Duda"} {
+		if _, err := guests.Upsert(ctx, 7, "device-"+name, name); err != nil {
+			t.Fatal(err)
+		}
+	}
 	amanda, caio := int64(1), int64(2)
 
-	// A trio scored 90: every singer keeps the full 90. An unclaimed host
-	// item scored 50 stays on a text row.
 	repo.Rows[1] = domain.QueueItem{
 		ID: 1, SessionID: 7, GuestID: &amanda, CompanionGuestIDs: []int64{caio, 3},
 		SingerName: "Amanda & Caio & Duda", Status: domain.StatusDone, Score: new(90),
@@ -225,7 +162,7 @@ func TestGetLeaderboardCreditsEverySinger(t *testing.T) {
 
 func TestManageGuestJoinClaimsUnattributedItems(t *testing.T) {
 	ctx := context.Background()
-	guests := newFakeGuestRepo()
+	guests := testutil.NewGuests()
 	notifier := &fakeNotifier{}
 	queue := testutil.NewQueue()
 	queue.Rows[1] = domain.QueueItem{ID: 1, SessionID: 7, SingerName: "Bruno"}
@@ -252,7 +189,7 @@ func TestManageGuestJoinClaimsUnattributedItems(t *testing.T) {
 func TestManageGuestJoinWithoutClaimStaysQuiet(t *testing.T) {
 	ctx := context.Background()
 	notifier := &fakeNotifier{}
-	uc := NewManageGuest(newFakeGuestRepo(), testutil.NewQueue(), notifier)
+	uc := NewManageGuest(testutil.NewGuests(), testutil.NewQueue(), notifier)
 
 	if _, err := uc.Join(ctx, 7, "device-a", "Ana"); err != nil {
 		t.Fatalf("Join: %v", err)

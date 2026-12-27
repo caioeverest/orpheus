@@ -1,6 +1,4 @@
-// Package handlers is the gin delivery layer for the cloud server: it
-// translates HTTP requests into usecase calls and typed domain errors into
-// HTTP status codes. It holds no business logic.
+// Package handlers serves the Eurydice HTTP API.
 package handlers
 
 import (
@@ -26,9 +24,8 @@ func statusFor(err error) int {
 	case errors.Is(err, domain.ErrInvalidCredentials):
 		return http.StatusUnauthorized
 	case errors.Is(err, domain.ErrUsernameTaken),
-		errors.Is(err, domain.ErrGuestNameTaken):
-		return http.StatusConflict
-	case errors.Is(err, domain.ErrInvalidState):
+		errors.Is(err, domain.ErrGuestNameTaken),
+		errors.Is(err, domain.ErrInvalidState):
 		return http.StatusConflict
 	case errors.Is(err, domain.ErrValidation):
 		return http.StatusBadRequest

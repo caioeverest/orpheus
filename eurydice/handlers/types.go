@@ -147,15 +147,13 @@ type guestListResponse struct {
 }
 
 type addQueueRequest struct {
-	VideoID    string `json:"videoId"`
-	Title      string `json:"title"`
-	Artist     string `json:"artist"`
-	ArtworkURL string `json:"artworkUrl"`
-	SingerName string `json:"singerName"`
-	DeviceUUID string `json:"deviceUuid"`
-	// GuestID lets the host attribute the song to a joined guest.
-	GuestID *int64 `json:"guestId,omitempty"`
-	// CompanionGuestIDs are the other guests sharing the song, in order.
+	VideoID           string  `json:"videoId"`
+	Title             string  `json:"title"`
+	Artist            string  `json:"artist"`
+	ArtworkURL        string  `json:"artworkUrl"`
+	SingerName        string  `json:"singerName"`
+	DeviceUUID        string  `json:"deviceUuid"`
+	GuestID           *int64  `json:"guestId,omitempty"`
 	CompanionGuestIDs []int64 `json:"companionGuestIds,omitempty"`
 }
 
