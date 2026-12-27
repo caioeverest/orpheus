@@ -18,20 +18,10 @@ type SessionRepo struct {
 	pool *pgxpool.Pool
 }
 
-var (
-	_ domain.SessionRepository        = (*SessionRepo)(nil)
-	_ domain.SessionSummaryRepository = (*SessionRepo)(nil)
-	_ domain.CloudSessionRepository   = (*SessionRepo)(nil)
-)
+var _ domain.SessionRepository = (*SessionRepo)(nil)
 
 func NewSessionRepo(pool *pgxpool.Pool) *SessionRepo {
 	return &SessionRepo{pool: pool}
-}
-
-func (r *SessionRepo) Create(ctx context.Context) (domain.Session, error) {
-	row := r.pool.QueryRow(ctx,
-		`INSERT INTO sessions DEFAULT VALUES RETURNING `+sessionColumns)
-	return scanSession(row)
 }
 
 func (r *SessionRepo) CreateWithTokens(
@@ -72,43 +62,10 @@ func (r *SessionRepo) End(ctx context.Context, id int64) (domain.Session, error)
 	return r.Get(ctx, id)
 }
 
-func (r *SessionRepo) Reactivate(ctx context.Context, id int64) (domain.Session, error) {
-	if _, err := r.pool.Exec(ctx,
-		`UPDATE sessions SET ended_at = NULL WHERE id = $1`, id); err != nil {
-		return domain.Session{}, fmt.Errorf("reactivate session: %w", err)
-	}
-	return r.Get(ctx, id)
-}
-
 func (r *SessionRepo) Get(ctx context.Context, id int64) (domain.Session, error) {
 	row := r.pool.QueryRow(ctx,
 		`SELECT `+sessionColumns+` FROM sessions WHERE id = $1`, id)
 	return scanSession(row)
-}
-
-func (r *SessionRepo) GetActive(ctx context.Context) (domain.Session, error) {
-	row := r.pool.QueryRow(ctx,
-		`SELECT `+sessionColumns+` FROM sessions WHERE ended_at IS NULL ORDER BY id DESC LIMIT 1`)
-	return scanSession(row)
-}
-
-func (r *SessionRepo) List(ctx context.Context) ([]domain.Session, error) {
-	rows, err := r.pool.Query(ctx,
-		`SELECT `+sessionColumns+` FROM sessions ORDER BY id DESC`)
-	if err != nil {
-		return nil, fmt.Errorf("list sessions: %w", err)
-	}
-	defer rows.Close()
-
-	var out []domain.Session
-	for rows.Next() {
-		s, err := scanSession(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, s)
-	}
-	return out, rows.Err()
 }
 
 func (r *SessionRepo) ListSummaries(

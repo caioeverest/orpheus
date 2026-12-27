@@ -95,17 +95,6 @@ func (r *Queue) UpdateSinger(_ context.Context, id int64, singer string) error {
 	return nil
 }
 
-func (r *Queue) ResetForReplay(_ context.Context, sessionID int64) error {
-	for id, it := range r.Rows {
-		if it.SessionID == sessionID {
-			it.Status = domain.StatusQueued
-			it.Score = nil
-			r.Rows[id] = it
-		}
-	}
-	return nil
-}
-
 func (r *Queue) ClaimUnattributed(
 	_ context.Context, sessionID, guestID int64, singerName string,
 ) (int64, error) {

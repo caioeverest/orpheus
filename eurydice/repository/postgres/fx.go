@@ -16,8 +16,6 @@ var Module = fx.Module(
 		NewAuthTokenRepo,
 		NewStatsRepo,
 		func(r *SessionRepo) domain.SessionRepository { return r },
-		func(r *SessionRepo) domain.SessionSummaryRepository { return r },
-		func(r *SessionRepo) domain.CloudSessionRepository { return r },
 		func(r *QueueRepo) domain.QueueRepository { return r },
 		func(r *GuestRepo) domain.GuestRepository { return r },
 		func(r *UserRepo) domain.UserRepository { return r },

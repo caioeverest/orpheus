@@ -3,12 +3,13 @@ package domain
 import "context"
 
 type SessionRepository interface {
-	Create(ctx context.Context) (Session, error)
-	End(ctx context.Context, id int64) (Session, error)
+	CreateWithTokens(ctx context.Context, hostTokenHash, sessionToken, locale string, ownerID int64) (Session, error)
 	Get(ctx context.Context, id int64) (Session, error)
-	GetActive(ctx context.Context) (Session, error)
-	List(ctx context.Context) ([]Session, error)
-	Reactivate(ctx context.Context, id int64) (Session, error)
+	GetBySessionToken(ctx context.Context, sessionToken string) (Session, error)
+	HostTokenHash(ctx context.Context, id int64) (string, error)
+	End(ctx context.Context, id int64) (Session, error)
+	// A zero ownerID includes sessions from all owners.
+	ListSummaries(ctx context.Context, after *SessionCursor, limit int, ownerID int64) (SessionSummaryPage, error)
 }
 
 type QueueRepository interface {
@@ -19,11 +20,6 @@ type QueueRepository interface {
 	Remove(ctx context.Context, id int64) error
 	UpdatePlayback(ctx context.Context, sessionID, id int64, status QueueStatus, score *int) error
 	UpdateSinger(ctx context.Context, id int64, singer string) error
-	// ResetForReplay returns every item of a session to the queued state,
-	// clearing score and sung_at so the session can be played again.
-	ResetForReplay(ctx context.Context, sessionID int64) error
-	// ClaimUnattributed attributes every guest-less item of a session whose
-	// singer name matches (case-insensitive) to guestID, returning how many
-	// rows changed. Items already owned by a guest are never touched.
+	// Only claim unowned items whose singer name matches, ignoring case.
 	ClaimUnattributed(ctx context.Context, sessionID, guestID int64, singerName string) (int64, error)
 }

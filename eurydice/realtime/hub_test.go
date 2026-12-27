@@ -1,7 +1,6 @@
 package realtime
 
 import (
-	"context"
 	"runtime"
 	"testing"
 	"time"
@@ -31,7 +30,7 @@ func recv(t *testing.T, sub *Subscription) Event {
 }
 
 func TestPublishFanOutReachesEverySubscriber(t *testing.T) {
-	h := newTestHub(testutil.NewQueue(), &fakeSessions{})
+	h := newTestHub(testutil.NewQueue(), testutil.NewSessions())
 	subs := []*Subscription{h.Subscribe(1), h.Subscribe(1), h.Subscribe(1)}
 	other := h.Subscribe(2)
 
@@ -50,7 +49,7 @@ func TestPublishFanOutReachesEverySubscriber(t *testing.T) {
 }
 
 func TestUnsubscribeStopsDeliveryAndCleansTopic(t *testing.T) {
-	h := newTestHub(testutil.NewQueue(), &fakeSessions{})
+	h := newTestHub(testutil.NewQueue(), testutil.NewSessions())
 	sub := h.Subscribe(7)
 	sub.Close()
 
@@ -70,14 +69,14 @@ func TestUnsubscribeStopsDeliveryAndCleansTopic(t *testing.T) {
 }
 
 func TestDoubleCloseIsSafe(_ *testing.T) {
-	h := newTestHub(testutil.NewQueue(), &fakeSessions{})
+	h := newTestHub(testutil.NewQueue(), testutil.NewSessions())
 	sub := h.Subscribe(1)
 	sub.Close()
 	sub.Close()
 }
 
 func TestSlowConsumerNeverBlocksFanOut(t *testing.T) {
-	h := newTestHub(testutil.NewQueue(), &fakeSessions{})
+	h := newTestHub(testutil.NewQueue(), testutil.NewSessions())
 	slow := h.Subscribe(1)
 	fast := h.Subscribe(1)
 
@@ -101,7 +100,7 @@ func TestSlowConsumerNeverBlocksFanOut(t *testing.T) {
 }
 
 func TestSubscribeCloseLeavesNoGoroutines(t *testing.T) {
-	h := newTestHub(testutil.NewQueue(), &fakeSessions{})
+	h := newTestHub(testutil.NewQueue(), testutil.NewSessions())
 	before := runtime.NumGoroutine()
 	for range 50 {
 		sub := h.Subscribe(1)
@@ -119,7 +118,7 @@ func TestQueueChangedEmitsTransitionOnce(t *testing.T) {
 		1: {ID: 1, SessionID: 1, Status: domain.StatusPlaying, Title: "Now"},
 		2: {ID: 2, SessionID: 1, Status: domain.StatusQueued, Title: "Next", SingerName: "Bob", GuestID: &guestID},
 	}}
-	h := newTestHub(q, &fakeSessions{})
+	h := newTestHub(q, testutil.NewSessions())
 	sub := h.Subscribe(1)
 
 	h.QueueChanged(1)
@@ -148,9 +147,9 @@ func TestSnapshotCarriesNowPlaying(t *testing.T) {
 		1: {ID: 1, SessionID: 1, Status: domain.StatusDone},
 		2: {ID: 2, SessionID: 1, Status: domain.StatusPlaying, Title: "Singing"},
 	}}
-	h := newTestHub(q, &fakeSessions{})
+	h := newTestHub(q, testutil.NewSessions())
 
-	ev, err := h.Snapshot(context.Background(), 1)
+	ev, err := h.Snapshot(t.Context(), 1)
 	if err != nil {
 		t.Fatalf("snapshot: %v", err)
 	}
@@ -167,27 +166,20 @@ func TestSnapshotCarriesNowPlaying(t *testing.T) {
 }
 
 func TestSessionChangedEmitsEndedWhenInactive(t *testing.T) {
-	ended := time.Now()
-	s := &fakeSessions{session: domain.Session{ID: 1, EndedAt: &ended}}
+	s := testutil.NewSessions()
+	sess, err := s.CreateWithTokens(t.Context(), "hash", "token", "en", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.End(t.Context(), sess.ID); err != nil {
+		t.Fatal(err)
+	}
 	h := newTestHub(testutil.NewQueue(), s)
-	sub := h.Subscribe(1)
+	sub := h.Subscribe(sess.ID)
 
-	h.SessionChanged(1)
+	h.SessionChanged(sess.ID)
 
 	if got := recv(t, sub); got.Name != EventSessionEnded {
 		t.Fatalf("event = %q, want session.ended", got.Name)
 	}
-}
-
-type fakeSessions struct{ session domain.Session }
-
-func (f *fakeSessions) Create(context.Context) (domain.Session, error) { return f.session, nil }
-func (f *fakeSessions) End(context.Context, int64) (domain.Session, error) {
-	return f.session, nil
-}
-func (f *fakeSessions) Get(context.Context, int64) (domain.Session, error) { return f.session, nil }
-func (f *fakeSessions) GetActive(context.Context) (domain.Session, error)  { return f.session, nil }
-func (f *fakeSessions) List(context.Context) ([]domain.Session, error)     { return nil, nil }
-func (f *fakeSessions) Reactivate(context.Context, int64) (domain.Session, error) {
-	return f.session, nil
 }

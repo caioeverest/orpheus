@@ -35,8 +35,6 @@ type GuestRepository interface {
 	ListBySession(ctx context.Context, sessionID int64) ([]Guest, error)
 }
 
-// SessionSummary is a session row with rollup counts for the host's session
-// list.
 type SessionSummary struct {
 	Session
 	SongCount  int
@@ -53,28 +51,7 @@ type SessionCursor struct {
 	ID        int64
 }
 
-// SessionSummaryPage is one page of summaries plus the cursor to fetch the
-// next page, nil when the last page was returned.
 type SessionSummaryPage struct {
 	Summaries []SessionSummary
 	Next      *SessionCursor
-}
-
-type SessionSummaryRepository interface {
-	// ListSummaries returns up to limit summaries after the given cursor,
-	// newest first, using keyset pagination (never OFFSET). A non-zero ownerID
-	// scopes the page to that owner; zero returns every owner's sessions.
-	ListSummaries(ctx context.Context, after *SessionCursor, limit int, ownerID int64) (SessionSummaryPage, error)
-}
-
-// CloudSessionRepository carries the token-aware session operations the cloud
-// server needs but the local desktop store does not.
-type CloudSessionRepository interface {
-	// CreateWithTokens persists a new session with a hashed host token and an
-	// opaque (lookup-key) session token, owned by ownerID (0 = unowned).
-	CreateWithTokens(ctx context.Context, hostTokenHash, sessionToken, locale string, ownerID int64) (Session, error)
-	// GetBySessionToken resolves a session from its opaque session token.
-	GetBySessionToken(ctx context.Context, sessionToken string) (Session, error)
-	// HostTokenHash returns the stored host token hash for a session.
-	HostTokenHash(ctx context.Context, id int64) (string, error)
 }

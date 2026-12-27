@@ -22,25 +22,16 @@ const (
 	roleGuest = "guest"
 )
 
-// Auth resolves the caller's identity for each route: a logged-in user token,
-// or — for the guest-facing routes — a session's own host or session token.
 type Auth struct {
 	authz    *usecase.ManageAuth
-	repo     domain.CloudSessionRepository
 	sessions domain.SessionRepository
 }
 
-func NewAuth(
-	authz *usecase.ManageAuth,
-	repo domain.CloudSessionRepository,
-	sessions domain.SessionRepository,
-) *Auth {
-	return &Auth{authz: authz, repo: repo, sessions: sessions}
+func NewAuth(authz *usecase.ManageAuth, sessions domain.SessionRepository) *Auth {
+	return &Auth{authz: authz, sessions: sessions}
 }
 
-// bearer extracts the caller's token from the Authorization header, falling
-// back to the access_token query parameter. EventSource cannot set headers, so
-// SSE clients pass the session/host token as a query parameter instead.
+// EventSource cannot send an Authorization header.
 func bearer(c *gin.Context) string {
 	const prefix = "Bearer "
 	h := c.GetHeader("Authorization")
@@ -104,7 +95,7 @@ func (a *Auth) RequireHostToken() gin.HandlerFunc {
 			abort(c, http.StatusBadRequest, "invalid session id")
 			return
 		}
-		hash, err := a.repo.HostTokenHash(c.Request.Context(), id)
+		hash, err := a.sessions.HostTokenHash(c.Request.Context(), id)
 		if err != nil {
 			a.failSession(c, err)
 			return
@@ -164,7 +155,7 @@ func (a *Auth) RequireSessionAccess() gin.HandlerFunc {
 		if a.userHostAccess(c, id) {
 			return
 		}
-		hash, err := a.repo.HostTokenHash(c.Request.Context(), id)
+		hash, err := a.sessions.HostTokenHash(c.Request.Context(), id)
 		if err != nil {
 			a.failSession(c, err)
 			return
@@ -175,7 +166,7 @@ func (a *Auth) RequireSessionAccess() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		sess, err := a.repo.GetBySessionToken(c.Request.Context(), tok)
+		sess, err := a.sessions.GetBySessionToken(c.Request.Context(), tok)
 		if err == nil && sess.ID == id {
 			c.Set(ctxRole, roleGuest)
 			c.Set(ctxSessionID, id)
@@ -186,10 +177,7 @@ func (a *Auth) RequireSessionAccess() gin.HandlerFunc {
 	}
 }
 
-// userHostAccess grants host access when the bearer is a user token belonging
-// to an admin or to the session's owner. It reports whether it handled the
-// request (allowed or refused); false means the bearer is not a user token, so
-// the caller falls back to the session's own host and session tokens.
+// An unrecognized login token may still be a session token.
 func (a *Auth) userHostAccess(c *gin.Context, id int64) bool {
 	user, err := a.authz.Validate(c.Request.Context(), bearer(c))
 	if err != nil {
@@ -228,7 +216,7 @@ func (a *Auth) RequireUserOrSessionToken() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		if _, err := a.repo.GetBySessionToken(c.Request.Context(), tok); err != nil {
+		if _, err := a.sessions.GetBySessionToken(c.Request.Context(), tok); err != nil {
 			abort(c, http.StatusForbidden, "valid token required")
 			return
 		}

@@ -13,13 +13,13 @@ import (
 )
 
 type Handler struct {
-	repo   domain.CloudSessionRepository
+	repo   domain.SessionRepository
 	assets http.Handler
 	index  []byte
 	log    *zap.Logger
 }
 
-func NewHandler(repo domain.CloudSessionRepository, log *zap.Logger) (*Handler, error) {
+func NewHandler(repo domain.SessionRepository, log *zap.Logger) (*Handler, error) {
 	sub, err := assetsFS()
 	if err != nil {
 		return nil, fmt.Errorf("opening guest assets: %w", err)

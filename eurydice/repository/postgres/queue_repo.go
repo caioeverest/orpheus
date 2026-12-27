@@ -91,10 +91,10 @@ func (r *QueueRepo) UpdatePlayback(
 	ctx context.Context, sessionID, id int64, status domain.QueueStatus, score *int,
 ) error {
 	tag, err := r.pool.Exec(ctx, `
-  UPDATE queue_items
-  SET status = $3, score = COALESCE($4, score),
-      sung_at = CASE WHEN $3 IN ('done', 'skipped') THEN now() ELSE sung_at END
-  WHERE session_id = $1 AND id = $2`, sessionID, id, status, score)
+		UPDATE queue_items
+		SET status = $3, score = COALESCE($4, score),
+		    sung_at = CASE WHEN $3 IN ('done', 'skipped') THEN now() ELSE sung_at END
+		WHERE session_id = $1 AND id = $2`, sessionID, id, status, score)
 	if err != nil {
 		return fmt.Errorf("update playback: %w", err)
 	}
@@ -108,15 +108,6 @@ func (r *QueueRepo) UpdateSinger(ctx context.Context, id int64, singer string) e
 	if _, err := r.pool.Exec(ctx,
 		`UPDATE queue_items SET singer_name = $1 WHERE id = $2`, singer, id); err != nil {
 		return fmt.Errorf("update singer: %w", err)
-	}
-	return nil
-}
-
-func (r *QueueRepo) ResetForReplay(ctx context.Context, sessionID int64) error {
-	if _, err := r.pool.Exec(ctx,
-		`UPDATE queue_items SET status = 'queued', score = NULL, sung_at = NULL WHERE session_id = $1`,
-		sessionID); err != nil {
-		return fmt.Errorf("reset queue for replay: %w", err)
 	}
 	return nil
 }

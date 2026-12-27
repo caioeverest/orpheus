@@ -26,7 +26,7 @@ const (
 
 type harness struct {
 	engine      *gin.Engine
-	store       *fakeSessionStore
+	store       *testutil.Sessions
 	queue       *testutil.Queue
 	guests      *fakeGuestRepo
 	hub         *realtime.Hub
@@ -41,7 +41,7 @@ func newHarness(t *testing.T) *harness {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 
-	store := newFakeSessionStore()
+	store := testutil.NewSessions()
 	queue := testutil.NewQueue()
 	guests := newFakeGuestRepo()
 	hub := realtime.NewHub(queue, store, zap.NewNop())
@@ -51,7 +51,7 @@ func newHarness(t *testing.T) *harness {
 	manageUsers := usecase.NewManageUsers(users.usersRepo())
 
 	cfg := config.Config{PublicURL: "https://orpheus.everest.codes"}
-	authz := NewAuth(manageAuth, store, store)
+	authz := NewAuth(manageAuth, store)
 
 	router := NewRouter(
 		cfg,
@@ -63,7 +63,7 @@ func newHarness(t *testing.T) *harness {
 			Songs: 11, SongsDone: 4, SessionsLast7d: 2, SongsDoneLast7d: 3,
 			AverageScore: 81.5,
 		}}),
-		usecase.NewCloudSession(store, store, store, hub),
+		usecase.NewManageSession(store, hub),
 		usecase.NewManageQueue(queue, hub),
 		usecase.NewManageGuest(guests, queue, hub),
 		usecase.NewSearchSongs(fakeSearcher{}, fakeMetadata{}),
@@ -72,7 +72,7 @@ func newHarness(t *testing.T) *harness {
 		zap.NewNop(),
 	)
 
-	store.username = func(id int64) string { return users.users[id].Username }
+	store.Username = func(id int64) string { return users.users[id].Username }
 
 	engine := gin.New()
 	router.Register(engine)
@@ -205,11 +205,12 @@ func TestCreateSessionRequiresLogin(t *testing.T) {
 		t.Fatalf("qrUrl = %q, want %q", resp.QRURL, wantQR)
 	}
 	// Host token must be stored hashed, never in clear.
-	stored := h.store.hostHash[resp.SessionID]
+	stored, _ := h.store.HostTokenHash(t.Context(), resp.SessionID)
 	if stored == resp.HostToken || stored == "" {
 		t.Fatalf("host token not hashed at rest: stored=%q", stored)
 	}
-	if owner := h.store.sessions[resp.SessionID].OwnerID; owner != h.hostUser.ID {
+	sess, _ := h.store.Get(t.Context(), resp.SessionID)
+	if owner := sess.OwnerID; owner != h.hostUser.ID {
 		t.Fatalf("session owner = %d, want %d", owner, h.hostUser.ID)
 	}
 }
@@ -394,7 +395,7 @@ func TestEndSessionRequiresHostToken(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("host ending session: status %d, want 200", rec.Code)
 	}
-	if _, err := h.store.GetActive(context.Background()); err == nil {
+	if sess, err := h.store.Get(t.Context(), id); err != nil || sess.Active() {
 		t.Fatal("session should be ended")
 	}
 }

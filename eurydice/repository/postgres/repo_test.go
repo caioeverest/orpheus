@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strconv"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -47,7 +48,7 @@ func TestSessionLifecycle(t *testing.T) {
 	pool := newTestPool(t)
 	repo := NewSessionRepo(pool)
 
-	s, err := repo.Create(ctx)
+	s, err := repo.CreateWithTokens(ctx, "host-hash", "session-token", "pt-BR", 0)
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -55,9 +56,12 @@ func TestSessionLifecycle(t *testing.T) {
 		t.Fatal("new session should be active")
 	}
 
-	active, err := repo.GetActive(ctx)
-	if err != nil || active.ID != s.ID {
-		t.Fatalf("GetActive = %+v, %v", active, err)
+	active, err := repo.GetBySessionToken(ctx, "session-token")
+	if err != nil || active.ID != s.ID || active.Locale != "pt-BR" {
+		t.Fatalf("lookup by token = %+v, %v", active, err)
+	}
+	if hash, err := repo.HostTokenHash(ctx, s.ID); err != nil || hash != "host-hash" {
+		t.Fatalf("host hash = %q, %v", hash, err)
 	}
 
 	ended, err := repo.End(ctx, s.ID)
@@ -67,27 +71,18 @@ func TestSessionLifecycle(t *testing.T) {
 	if ended.Active() {
 		t.Fatal("ended session should not be active")
 	}
-	if _, err := repo.GetActive(ctx); !errors.Is(err, domain.ErrSessionNotFound) {
-		t.Fatalf("GetActive after end = %v, want ErrSessionNotFound", err)
+	if got, err := repo.Get(ctx, s.ID); err != nil || got.Active() {
+		t.Fatalf("session after end = %+v, %v", got, err)
 	}
 	if _, err := repo.Get(ctx, 9999); !errors.Is(err, domain.ErrSessionNotFound) {
 		t.Fatalf("Get missing = %v, want ErrSessionNotFound", err)
 	}
-
-	reborn, err := repo.Reactivate(ctx, s.ID)
-	if err != nil {
-		t.Fatalf("reactivate: %v", err)
-	}
-	if !reborn.Active() {
-		t.Fatal("reactivated session should be active")
-	}
 }
 
-// seedQueue creates a session with two queued songs (John, then Anna).
 func seedQueue(t *testing.T, pool *pgxpool.Pool) (domain.Session, domain.QueueItem, domain.QueueItem) {
 	t.Helper()
 	ctx := context.Background()
-	sess, err := NewSessionRepo(pool).Create(ctx)
+	sess, err := NewSessionRepo(pool).CreateWithTokens(ctx, "hash", "token", "en", 0)
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -140,7 +135,7 @@ func TestQueueAddReorderAndRemove(t *testing.T) {
 	}
 }
 
-func TestQueueScoreStatusAndReset(t *testing.T) {
+func TestQueuePlayback(t *testing.T) {
 	ctx := context.Background()
 	pool := newTestPool(t)
 	queue := NewQueueRepo(pool)
@@ -165,14 +160,6 @@ func TestQueueScoreStatusAndReset(t *testing.T) {
 	if got.Status != domain.StatusDone || got.SungAt == nil {
 		t.Fatalf("status/sungAt = %q/%v", got.Status, got.SungAt)
 	}
-
-	if err := queue.ResetForReplay(ctx, sess.ID); err != nil {
-		t.Fatalf("reset: %v", err)
-	}
-	got, _ = queue.Get(ctx, a.ID)
-	if got.Status != domain.StatusQueued || got.Score != nil || got.SungAt != nil {
-		t.Fatalf("after reset = %+v", got)
-	}
 }
 
 func TestQueueSharesSongBetweenGuests(t *testing.T) {
@@ -182,7 +169,7 @@ func TestQueueSharesSongBetweenGuests(t *testing.T) {
 	guests := NewGuestRepo(pool)
 	queue := NewQueueRepo(pool)
 
-	sess, err := sessions.Create(ctx)
+	sess, err := sessions.CreateWithTokens(ctx, "hash", "token", "en", 0)
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -233,7 +220,7 @@ func TestQueueClaimUnattributedItems(t *testing.T) {
 	guests := NewGuestRepo(pool)
 	queue := NewQueueRepo(pool)
 
-	sess, err := sessions.Create(ctx)
+	sess, err := sessions.CreateWithTokens(ctx, "hash", "token", "en", 0)
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -279,7 +266,7 @@ func TestGuestUpsertAndPendingItems(t *testing.T) {
 	guests := NewGuestRepo(pool)
 	queue := NewQueueRepo(pool)
 
-	sess, err := sessions.Create(ctx)
+	sess, err := sessions.CreateWithTokens(ctx, "hash", "token", "en", 0)
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -333,11 +320,11 @@ func TestGuestListBySession(t *testing.T) {
 	sessions := NewSessionRepo(pool)
 	guests := NewGuestRepo(pool)
 
-	sess, err := sessions.Create(ctx)
+	sess, err := sessions.CreateWithTokens(ctx, "hash", "token", "en", 0)
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
-	other, err := sessions.Create(ctx)
+	other, err := sessions.CreateWithTokens(ctx, "other-hash", "other-token", "en", 0)
 	if err != nil {
 		t.Fatalf("create other session: %v", err)
 	}
@@ -433,7 +420,7 @@ func TestListSummariesCursorPagination(t *testing.T) {
 
 	var created []int64
 	for i := 0; i < 5; i++ {
-		s, err := sessions.Create(ctx)
+		s, err := sessions.CreateWithTokens(ctx, "hash", "token-"+strconv.Itoa(i), "en", 0)
 		if err != nil {
 			t.Fatalf("create session %d: %v", i, err)
 		}

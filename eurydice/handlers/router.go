@@ -16,7 +16,7 @@ type Router struct {
 	authz       *usecase.ManageAuth
 	users       *usecase.ManageUsers
 	stats       *usecase.GetSystemStats
-	sessions    *usecase.CloudSession
+	sessions    *usecase.ManageSession
 	queue       *usecase.ManageQueue
 	guests      *usecase.ManageGuest
 	search      *usecase.SearchSongs
@@ -31,7 +31,7 @@ func NewRouter(
 	authz *usecase.ManageAuth,
 	users *usecase.ManageUsers,
 	stats *usecase.GetSystemStats,
-	sessions *usecase.CloudSession,
+	sessions *usecase.ManageSession,
 	queue *usecase.ManageQueue,
 	guests *usecase.ManageGuest,
 	search *usecase.SearchSongs,

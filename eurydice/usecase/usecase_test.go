@@ -5,7 +5,6 @@ import (
 	"errors"
 	"sort"
 	"testing"
-	"time"
 
 	"github.com/caioeverest/orpheus/eurydice/internal/testutil"
 	"github.com/caioeverest/orpheus/internal/domain"
@@ -18,73 +17,6 @@ type fakeNotifier struct {
 
 func (f *fakeNotifier) QueueChanged(int64)   { f.queue++ }
 func (f *fakeNotifier) SessionChanged(int64) { f.session++ }
-
-type fakeSessionRepo struct {
-	rows   map[int64]domain.Session
-	nextID int64
-}
-
-func newFakeSessionRepo() *fakeSessionRepo {
-	return &fakeSessionRepo{rows: map[int64]domain.Session{}}
-}
-
-func (r *fakeSessionRepo) Create(context.Context) (domain.Session, error) {
-	r.nextID++
-	s := domain.Session{ID: r.nextID, StartedAt: time.Now()}
-	r.rows[s.ID] = s
-	return s, nil
-}
-
-func (r *fakeSessionRepo) End(_ context.Context, id int64) (domain.Session, error) {
-	s, ok := r.rows[id]
-	if !ok {
-		return domain.Session{}, domain.ErrSessionNotFound
-	}
-	now := time.Now()
-	s.EndedAt = &now
-	r.rows[id] = s
-	return s, nil
-}
-
-func (r *fakeSessionRepo) Get(_ context.Context, id int64) (domain.Session, error) {
-	s, ok := r.rows[id]
-	if !ok {
-		return domain.Session{}, domain.ErrSessionNotFound
-	}
-	return s, nil
-}
-
-func (r *fakeSessionRepo) GetActive(context.Context) (domain.Session, error) {
-	var best domain.Session
-	found := false
-	for _, s := range r.rows {
-		if s.Active() && (!found || s.ID > best.ID) {
-			best, found = s, true
-		}
-	}
-	if !found {
-		return domain.Session{}, domain.ErrSessionNotFound
-	}
-	return best, nil
-}
-
-func (r *fakeSessionRepo) List(context.Context) ([]domain.Session, error) {
-	out := make([]domain.Session, 0, len(r.rows))
-	for _, s := range r.rows {
-		out = append(out, s)
-	}
-	return out, nil
-}
-
-func (r *fakeSessionRepo) Reactivate(_ context.Context, id int64) (domain.Session, error) {
-	s, ok := r.rows[id]
-	if !ok {
-		return domain.Session{}, domain.ErrSessionNotFound
-	}
-	s.EndedAt = nil
-	r.rows[id] = s
-	return s, nil
-}
 
 type fakeGuestRepo struct {
 	rows map[int64]domain.Guest
@@ -148,45 +80,16 @@ func (r *fakeGuestRepo) ListBySession(_ context.Context, sessionID int64) ([]dom
 	return out, nil
 }
 
-func TestManageSessionStartCreatesThenResumes(t *testing.T) {
-	ctx := context.Background()
-	repo := newFakeSessionRepo()
+func TestSessionNotifications(t *testing.T) {
 	n := &fakeNotifier{}
-	q := testutil.NewQueue()
-	uc := NewManageSession(repo, q, NewGetLeaderboard(q, newFakeGuestRepo()), n)
-
-	first, err := uc.Start(ctx)
-	if err != nil {
-		t.Fatalf("first Start: %v", err)
+	sessions := NewManageSession(testutil.NewSessions(), n)
+	created, err := sessions.Create(t.Context(), "pt-BR", 1)
+	if err != nil || !created.Session.Active() || n.session != 1 {
+		t.Fatalf("create: %v, notifications = %d", err, n.session)
 	}
-	if n.session != 1 {
-		t.Fatalf("expected 1 SessionChanged on create, got %d", n.session)
-	}
-
-	second, err := uc.Start(ctx)
-	if err != nil {
-		t.Fatalf("second Start: %v", err)
-	}
-	if second.ID != first.ID {
-		t.Errorf("expected resume of session %d, got %d", first.ID, second.ID)
-	}
-	if n.session != 1 {
-		t.Errorf("resume should not emit SessionChanged, got %d", n.session)
-	}
-
-	if _, err := uc.End(ctx, first.ID); err != nil {
-		t.Fatalf("End: %v", err)
-	}
-	if n.session != 2 {
-		t.Errorf("End should emit SessionChanged, total got %d", n.session)
-	}
-
-	third, err := uc.Start(ctx)
-	if err != nil {
-		t.Fatalf("third Start: %v", err)
-	}
-	if third.ID == first.ID {
-		t.Errorf("after End a new session should be created, reused %d", first.ID)
+	ended, err := sessions.End(t.Context(), created.Session.ID)
+	if err != nil || ended.Active() || n.session != 2 {
+		t.Fatalf("end: %v, notifications = %d", err, n.session)
 	}
 }
 
