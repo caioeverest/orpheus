@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { onPlaybackState, type PlaybackStateMsg } from "../lib/playbackBus";
 import { useT } from "../lib/i18n";
-import { formatTime } from "../lib/format";
+import { formatTime } from "../../../shared/format";
 import Equalizer from "./Equalizer";
 
 // Shows the currently-playing song's progress in the management view, driven by

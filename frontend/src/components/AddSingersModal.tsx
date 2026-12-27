@@ -1,14 +1,18 @@
 import { useEffect, useState } from "react";
-import { App, type AddInput, type Guest, type SearchResult } from "../lib/api";
+import {
+  App,
+  type AddSongInput,
+  type Guest,
+  type SearchResult,
+} from "../lib/api";
 import { useT } from "../lib/i18n";
 import Button from "./ui/Button";
-
-const MAX_SINGERS = 5;
+import { MAX_SINGERS, songDetails } from "../../../shared/models";
 
 interface Props {
   result: SearchResult;
   sessionID: number;
-  onConfirm: (input: AddInput) => Promise<void>;
+  onConfirm: (input: AddSongInput) => Promise<void>;
   onClose: () => void;
 }
 
@@ -61,10 +65,7 @@ export default function AddSingersModal({
     setError(null);
     try {
       await onConfirm({
-        videoId: result.videoId,
-        title: result.title,
-        artist: result.artist || result.channel,
-        artworkUrl: result.artworkUrl || result.thumbnailUrl,
+        ...songDetails(result),
         singerName: newSinger || lead?.name || "Guest",
         guestId: newSinger ? undefined : lead?.id,
         companionGuestIds: companions.length

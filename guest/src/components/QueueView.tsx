@@ -1,4 +1,4 @@
-import type { QueueItem } from "../lib/models";
+import type { QueueItem } from "../../../shared/models";
 import type { T } from "../lib/i18n";
 import { nowPlaying, pendingLine, singsOn } from "../lib/position";
 

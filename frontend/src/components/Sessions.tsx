@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { App, type SessionSummary } from "../lib/api";
-import { formatSessionDate } from "../lib/format";
+import { formatSessionDate } from "../../../shared/format";
 import { useT } from "../lib/i18n";
 import Button from "./ui/Button";
 

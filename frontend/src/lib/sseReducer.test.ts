@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { QueueStatus } from "./models";
-import { applyServerEvent, initialSessionState } from "./sseReducer";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { QueueStatus } from "../../../shared/models";
+import {
+  applyServerEvent,
+  initialSessionState,
+  subscribeToQueue,
+} from "../../../shared/sessionEvents";
 
 function rawItem(id: number, status = "queued", position = id) {
   return {
@@ -81,5 +85,52 @@ describe("applyServerEvent", () => {
   it("ignores unknown events", () => {
     const state = applyServerEvent(initialSessionState, "mystery", {});
     expect(state).toBe(initialSessionState);
+  });
+});
+
+describe("subscribeToQueue", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("reconnects after a dropped stream and stops after the session ends", () => {
+    vi.useFakeTimers();
+    const connections: Stream[] = [];
+    class Stream extends EventTarget {
+      constructor() {
+        super();
+        connections.push(this);
+      }
+      close = vi.fn();
+      onerror!: () => void;
+      emit(type: string, data: unknown) {
+        this.dispatchEvent(
+          new MessageEvent(type, { data: JSON.stringify(data) }),
+        );
+      }
+    }
+    vi.stubGlobal("EventSource", Stream);
+    const items = vi.fn();
+    const ended = vi.fn();
+    const stop = subscribeToQueue("/events", items, ended);
+    const [first] = connections;
+    first.emit("snapshot", { items: [rawItem(1)] });
+    first.onerror();
+    expect(first.close).toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(connections).toHaveLength(2);
+    const second = connections[1];
+    second.emit("snapshot", { items: [rawItem(2)] });
+    expect(items).toHaveBeenLastCalledWith([
+      expect.objectContaining({ ID: 2 }),
+    ]);
+    second.emit("session.ended", {});
+    expect(ended).toHaveBeenCalledOnce();
+    expect(items).toHaveBeenLastCalledWith([]);
+    expect(second.close).toHaveBeenCalled();
+    stop();
+    vi.runAllTimers();
+    expect(connections).toHaveLength(2);
   });
 });

@@ -18,7 +18,6 @@ export interface QueueItem {
   SingerName: string;
   Status: QueueStatus;
   Score: number | null;
-  SungAt: string | null;
 }
 
 export interface RawQueueItem {
@@ -50,6 +49,64 @@ export function mapQueueItem(raw: RawQueueItem): QueueItem {
     SingerName: raw.singerName,
     Status: raw.status as QueueStatus,
     Score: raw.score ?? null,
-    SungAt: null,
+  };
+}
+
+export interface Guest {
+  id: number;
+  name: string;
+}
+
+export interface SearchResult {
+  videoId: string;
+  title: string;
+  channel: string;
+  thumbnailUrl: string;
+  durationSecs: number;
+  isKaraoke: boolean;
+  artist?: string;
+  artworkUrl?: string;
+}
+
+export interface AddSongInput {
+  videoId: string;
+  title: string;
+  artist: string;
+  artworkUrl: string;
+  singerName: string;
+  guestId?: number;
+  companionGuestIds?: number[];
+}
+
+export interface LeaderboardEntry {
+  SingerName: string;
+  Songs: number;
+  TotalScore: number;
+  AverageScore: number;
+}
+
+export interface RawLeaderboardEntry {
+  singerName: string;
+  songs: number;
+  totalScore: number;
+  averageScore: number;
+}
+
+export function mapLeaderboardEntry(e: RawLeaderboardEntry): LeaderboardEntry {
+  return {
+    SingerName: e.singerName,
+    Songs: e.songs,
+    TotalScore: e.totalScore,
+    AverageScore: e.averageScore,
+  };
+}
+
+export const MAX_SINGERS = 5;
+export function songDetails(result: SearchResult) {
+  return {
+    videoId: result.videoId,
+    title: result.title,
+    artist: result.artist || result.channel,
+    artworkUrl: result.artworkUrl || result.thumbnailUrl,
   };
 }

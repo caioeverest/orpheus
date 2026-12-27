@@ -1,10 +1,8 @@
-// Per-device identity for the guest. A stable localStorage UUID keeps "my
-// songs" honest across refreshes and is the upsert key for the guest record.
+import type { Guest } from "../../../shared/models";
+
 const DEVICE_KEY = "orpheus.deviceUuid";
 
-// crypto.randomUUID exists only in a secure context (https or localhost). The
-// guest is served over plain http on a LAN IP at a party, so fall back to a
-// v4 UUID built from getRandomValues, which is available on insecure origins.
+// LAN guests may be on plain HTTP, where randomUUID is unavailable.
 function randomUUID(): string {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
   const b = crypto.getRandomValues(new Uint8Array(16));
@@ -19,39 +17,31 @@ export function deviceUUID(): string {
   if (!id) {
     id = randomUUID();
     localStorage.setItem(DEVICE_KEY, id);
-    // Ask the browser to keep this origin's storage. Without it, ITP/eviction
-    // can drop the device id, and a new id means a new guest — the songs stay
-    // on the server but the browser can no longer prove it owns them.
+    // Losing the device ID also loses ownership of queued songs.
     void navigator.storage?.persist?.().catch(() => {});
   }
   return id;
 }
 
-// The session token is exposed to the page through the QR URL itself:
-// /s/{token}. Read it back from the path.
 export function sessionTokenFromPath(): string {
   const parts = window.location.pathname.split("/").filter(Boolean);
   if (parts[0] === "s" && parts[1]) return decodeURIComponent(parts[1]);
   return "";
 }
 
-export interface StoredGuest {
-  id: number;
-  name: string;
-}
-
-// The joined guest is remembered per session token so a refresh skips the name
-// screen and keeps "my songs" attributed to the same guest.
-export function loadGuest(token: string): StoredGuest | null {
+export function loadGuest(token: string): Guest | null {
   const raw = localStorage.getItem(`orpheus.guest.${token}`);
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as StoredGuest;
+    return JSON.parse(raw) as Guest;
   } catch {
     return null;
   }
 }
 
-export function saveGuest(token: string, guest: StoredGuest): void {
-  localStorage.setItem(`orpheus.guest.${token}`, JSON.stringify(guest));
+export function saveGuest(token: string, guest: Guest): void {
+  localStorage.setItem(
+    `orpheus.guest.${token}`,
+    JSON.stringify({ id: guest.id, name: guest.name }),
+  );
 }

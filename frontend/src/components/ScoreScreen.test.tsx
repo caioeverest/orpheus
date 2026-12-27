@@ -21,7 +21,6 @@ const item: QueueItem = {
   SingerName: "Dev Singer",
   Status: QueueStatus.StatusPlaying,
   Score: null,
-  SungAt: null,
 };
 
 const result: ScoreResult = { overall: 88, pitch: 94, energy: 79, timing: 90 };

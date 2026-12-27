@@ -4,13 +4,18 @@ import { getStoredSettings, storeSettings, type Settings } from "./settings";
 import {
   mapQueueItem,
   QueueStatus,
+  mapLeaderboardEntry,
+  type Guest,
+  type AddSongInput,
   type QueueItem,
   type RawQueueItem,
-} from "./models";
-
+  type SearchResult,
+  type LeaderboardEntry,
+  type RawLeaderboardEntry,
+} from "../../../shared/models";
 export type { Settings } from "./settings";
 export { QueueStatus };
-export type { QueueItem };
+export type { Guest, AddSongInput, QueueItem, SearchResult, LeaderboardEntry };
 
 // Only development builds can switch to localhost.
 const BAKED_API_URL = "https://orpheus.everest.codes";
@@ -119,39 +124,6 @@ export class ApiError extends Error {
     super(message);
     this.status = status;
   }
-}
-
-export interface SearchResult {
-  videoId: string;
-  title: string;
-  channel: string;
-  thumbnailUrl: string;
-  durationSecs: number;
-  isKaraoke: boolean;
-  artist?: string;
-  artworkUrl?: string;
-}
-
-export interface AddInput {
-  videoId: string;
-  title: string;
-  artist: string;
-  artworkUrl: string;
-  singerName: string;
-  guestId?: number;
-  companionGuestIds?: number[];
-}
-
-export interface LeaderboardEntry {
-  SingerName: string;
-  Songs: number;
-  TotalScore: number;
-  AverageScore: number;
-}
-
-export interface Guest {
-  id: number;
-  name: string;
 }
 
 let creds: HostSession | null = null;
@@ -344,7 +316,7 @@ export const App = {
   },
   AddToQueue: async (
     sessionID: number,
-    input: AddInput,
+    input: AddSongInput,
   ): Promise<QueueItem> => {
     const raw = await request<RawQueueItem>(`/sessions/${sessionID}/queue`, {
       method: "POST",
@@ -393,14 +365,8 @@ export const App = {
       `/sessions/${sessionID}/leaderboard`,
       { auth: useAuth },
     );
-    return (body.entries ?? []).map((e) => ({
-      SingerName: e.singerName,
-      Songs: e.songs,
-      TotalScore: e.totalScore,
-      AverageScore: e.averageScore,
-    }));
+    return (body.entries ?? []).map(mapLeaderboardEntry);
   },
-
   Search: async (query: string, limit: number): Promise<SearchResult[]> => {
     const body = await request<{ results: SearchResult[] }>(
       `/search?q=${encodeURIComponent(query)}&limit=${limit}`,
@@ -472,13 +438,6 @@ interface RawSessionSummary extends RawSession {
   doneCount: number;
   guestCount: number;
   owner?: string;
-}
-
-interface RawLeaderboardEntry {
-  singerName: string;
-  songs: number;
-  totalScore: number;
-  averageScore: number;
 }
 
 function mapSummary(raw: RawSessionSummary): SessionSummary {

@@ -16,6 +16,7 @@ WORKDIR /app
 # built bundle lands at /app/eurydice/guestweb/dist for the Go stage to embed.
 COPY guest/package.json guest/package-lock.json ./guest/
 RUN cd guest && npm ci
+COPY shared/ ./shared/
 COPY guest/. ./guest/
 RUN cd guest && npm run build
 

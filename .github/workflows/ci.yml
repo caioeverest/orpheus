@@ -84,7 +84,7 @@ jobs:
 
       - name: Prettier check
         working-directory: frontend
-        run: npx prettier --check "src/**/*.{ts,tsx,css}"
+        run: npx prettier --check "src/**/*.{ts,tsx,css}" "../shared/*.ts"
 
       - name: Unit tests
         working-directory: frontend
@@ -95,7 +95,7 @@ jobs:
         run: npm run build
 
   guest:
-    name: Guest web app — format & build
+    name: Guest web app — format, tests & build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -113,6 +113,10 @@ jobs:
       - name: Prettier check
         working-directory: guest
         run: npx prettier --check "src/**/*.{ts,tsx,css}"
+
+      - name: Unit tests
+        working-directory: guest
+        run: npm test
 
       - name: Build (type-check + bundle)
         working-directory: guest

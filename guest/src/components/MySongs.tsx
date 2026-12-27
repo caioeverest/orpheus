@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { GuestClient } from "../lib/api";
-import type { QueueItem } from "../lib/models";
+import type { QueueItem } from "../../../shared/models";
 import type { T } from "../lib/i18n";
 import { positionInLine } from "../lib/position";
 

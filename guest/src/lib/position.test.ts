@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { QueueStatus, type QueueItem } from "./models";
+import { QueueStatus, type QueueItem } from "../../../shared/models";
 import {
   isUpNext,
   myPending,
@@ -13,7 +13,7 @@ function item(p: Partial<QueueItem>): QueueItem {
     ID: 0,
     SessionID: 1,
     GuestID: null,
-    CompanionGuestIDs: [] as number[],
+    CompanionGuestIDs: [],
     Position: 0,
     VideoID: "v",
     Title: "t",
@@ -22,7 +22,6 @@ function item(p: Partial<QueueItem>): QueueItem {
     SingerName: "s",
     Status: QueueStatus.StatusQueued,
     Score: null,
-    SungAt: null,
     ...p,
   };
 }

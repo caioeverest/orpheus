@@ -2,7 +2,7 @@ import { QueueStatus, type QueueItem } from "../lib/api";
 import { usePlaybackMirror } from "../lib/usePlaybackMirror";
 import { sendPlaybackCommand } from "../lib/playbackBus";
 import { useT } from "../lib/i18n";
-import { formatTime } from "../lib/format";
+import { formatTime } from "../../../shared/format";
 import Equalizer from "./Equalizer";
 
 interface Props {

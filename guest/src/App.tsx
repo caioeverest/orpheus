@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { GuestClient } from "./lib/api";
 import { makeT, normalizeLocale, type Locale } from "./lib/i18n";
 import {
@@ -13,14 +7,14 @@ import {
   saveGuest,
   sessionTokenFromPath,
 } from "./lib/device";
-import type { QueueItem } from "./lib/models";
+import type { Guest, QueueItem } from "../../shared/models";
 import {
   isUpNext,
   myPending,
   nowPlaying,
   positionInLine,
 } from "./lib/position";
-import { useGuestEvents } from "./lib/useGuestEvents";
+import { subscribeToQueue } from "../../shared/sessionEvents";
 import NameCapture from "./components/NameCapture";
 import NowPlayingBar from "./components/NowPlayingBar";
 import SearchView from "./components/SearchView";
@@ -44,7 +38,7 @@ export default function App() {
 
   const [client, setClient] = useState<GuestClient | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
-  const [guest, setGuest] = useState<{ id: number; name: string } | null>(null);
+  const [guest, setGuest] = useState<Guest | null>(null);
   const [items, setItems] = useState<QueueItem[]>([]);
   const [tab, setTab] = useState<Tab>("search");
   const [locale, setLocale] = useState<Locale>("en");
@@ -71,24 +65,14 @@ export default function App() {
           setPhase({ kind: "ended" });
           return;
         }
-        // The server is the source of truth for this device's guest record, so
-        // "my songs" survive a closed tab or cleared local storage.
         const fromServer = await next.resolveGuest(device).catch(() => null);
         if (cancelled) return;
-        if (fromServer) {
-          const stored = { id: fromServer.id, name: fromServer.name };
-          saveGuest(token, stored);
-          setGuest(stored);
+        const saved = fromServer ?? loadGuest(token);
+        if (saved) {
+          if (fromServer) saveGuest(token, saved);
+          setGuest(saved);
           setPhase({ kind: "ready" });
-          return;
-        }
-        const stored = loadGuest(token);
-        if (stored) {
-          setGuest(stored);
-          setPhase({ kind: "ready" });
-        } else {
-          setPhase({ kind: "join" });
-        }
+        } else setPhase({ kind: "join" });
       } catch {
         if (!cancelled)
           setPhase({
@@ -105,8 +89,12 @@ export default function App() {
   const eventsURL =
     client && phase.kind === "ready" ? client.eventsURL() : null;
 
-  const onEnded = useCallback(() => setPhase({ kind: "ended" }), []);
-  useGuestEvents(eventsURL, setItems, onEnded);
+  useEffect(() => {
+    if (eventsURL)
+      return subscribeToQueue(eventsURL, setItems, () =>
+        setPhase({ kind: "ended" }),
+      );
+  }, [eventsURL]);
 
   const refreshQueue = () => {
     client
@@ -117,10 +105,9 @@ export default function App() {
 
   const join = async (name: string) => {
     if (!client) return;
-    const g = await client.join(device, name);
-    const stored = { id: g.id, name: g.name };
-    saveGuest(token, stored);
-    setGuest(stored);
+    const joined = await client.join(device, name);
+    saveGuest(token, joined);
+    setGuest(joined);
     setPhase({ kind: "ready" });
     refreshQueue();
   };

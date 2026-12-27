@@ -1,55 +1,16 @@
-// Cloud HTTP client for the guest web app. Same-origin as the backend that
-// serves the SPA (no CORS): the session token from the URL is the guest's
-// credential, sent as the bearer token for REST and as ?access_token= for SSE.
-import { mapQueueItem, type QueueItem, type RawQueueItem } from "./models";
+import {
+  mapQueueItem,
+  mapLeaderboardEntry,
+  type Guest,
+  type AddSongInput,
+  type QueueItem,
+  type RawQueueItem,
+  type SearchResult,
+  type LeaderboardEntry,
+  type RawLeaderboardEntry,
+} from "../../../shared/models";
+export type { Guest, SearchResult, LeaderboardEntry };
 
-export { mapQueueItem };
-export type { QueueItem };
-
-export interface Guest {
-  id: number;
-  name: string;
-  deviceUuid: string;
-}
-
-export interface SearchResult {
-  videoId: string;
-  title: string;
-  channel: string;
-  thumbnailUrl: string;
-  durationSecs: number;
-  isKaraoke: boolean;
-  karaokeScore: number;
-  artist?: string;
-  album?: string;
-  artworkUrl?: string;
-}
-
-export interface AddSongInput {
-  videoId: string;
-  title: string;
-  artist: string;
-  artworkUrl: string;
-  singerName: string;
-  companionGuestIds?: number[];
-}
-
-export interface LeaderboardEntry {
-  SingerName: string;
-  Songs: number;
-  TotalScore: number;
-  AverageScore: number;
-}
-
-interface RawLeaderboardEntry {
-  singerName: string;
-  songs: number;
-  totalScore: number;
-  averageScore: number;
-}
-
-// ApiError carries the HTTP status so callers can branch on 409 (name taken)
-// or 404 (not joined yet) without string matching.
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -65,12 +26,8 @@ const BASE = window.location.origin;
 export class GuestClient {
   constructor(
     private readonly token: string,
-    private sessionID: number,
+    private readonly sessionID: number,
   ) {}
-
-  get session(): number {
-    return this.sessionID;
-  }
 
   private async request<T>(
     method: string,
@@ -142,8 +99,6 @@ export class GuestClient {
     return (body.items ?? []).map(mapQueueItem);
   }
 
-  // listGuests returns everyone who joined, typed loosely because the endpoint
-  // sends a createdAt the guest views never read.
   async listGuests(): Promise<Guest[]> {
     const body = await this.request<{ guests: Guest[] }>(
       "GET",
@@ -167,8 +122,6 @@ export class GuestClient {
     );
   }
 
-  // resolveGuest restores this device's guest record from the server, so "my
-  // songs" survive a cleared tab even when the local entry is gone.
   async resolveGuest(deviceUuid: string): Promise<Guest | null> {
     try {
       return await this.request<Guest>(
@@ -186,14 +139,8 @@ export class GuestClient {
       "GET",
       `/sessions/${this.sessionID}/leaderboard`,
     );
-    return (body.entries ?? []).map((e) => ({
-      SingerName: e.singerName,
-      Songs: e.songs,
-      TotalScore: e.totalScore,
-      AverageScore: e.averageScore,
-    }));
+    return (body.entries ?? []).map(mapLeaderboardEntry);
   }
-
   eventsURL(): string {
     return `${BASE}/sessions/${this.sessionID}/events?access_token=${encodeURIComponent(this.token)}`;
   }

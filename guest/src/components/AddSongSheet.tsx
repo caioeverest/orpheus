@@ -1,9 +1,9 @@
 import { useState } from "react";
 import type { Guest, SearchResult } from "../lib/api";
 import type { T } from "../lib/i18n";
+import { MAX_SINGERS } from "../../../shared/models";
 
-// A song takes at most five singers, so four companions beside the lead.
-const MAX_COMPANIONS = 4;
+const MAX_COMPANIONS = MAX_SINGERS - 1;
 
 interface Props {
   result: SearchResult;
@@ -13,8 +13,6 @@ interface Props {
   onClose: () => void;
 }
 
-// AddSongSheet confirms adding one song. Who else sings it is a collapsed
-// dropdown: nothing picked means the song is added under the guest's name alone.
 export default function AddSongSheet({
   result,
   guests,

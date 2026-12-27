@@ -6,7 +6,7 @@ import {
   type Session,
   type SessionSummary,
 } from "../lib/api";
-import { formatSessionDate } from "../lib/format";
+import { formatSessionDate } from "../../../shared/format";
 import { useT } from "../lib/i18n";
 import Button from "./ui/Button";
 import ScoreboardList from "./ScoreboardList";

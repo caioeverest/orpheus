@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { App, type AddInput, type SearchResult } from "../lib/api";
-import { formatTime } from "../lib/format";
+import { App, type AddSongInput, type SearchResult } from "../lib/api";
+import { formatTime } from "../../../shared/format";
 import { useT } from "../lib/i18n";
 import AddSingersModal from "./AddSingersModal";
 import Button from "./ui/Button";
 
 interface Props {
-  onAdd: (input: AddInput) => Promise<void>;
+  onAdd: (input: AddSongInput) => Promise<void>;
   sessionID: number;
 }
 

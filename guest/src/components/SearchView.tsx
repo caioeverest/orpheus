@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Guest, GuestClient, SearchResult } from "../lib/api";
 import type { T } from "../lib/i18n";
+import { formatTime } from "../../../shared/format";
+import { songDetails } from "../../../shared/models";
 import AddSongSheet from "./AddSongSheet";
 
 interface Props {
@@ -10,12 +12,6 @@ interface Props {
   guestID: number;
   onAdded: () => void;
   t: T;
-}
-
-function durationLabel(secs: number): string {
-  const m = Math.floor(secs / 60);
-  const s = secs % 60;
-  return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
 export default function SearchView({
@@ -65,12 +61,11 @@ export default function SearchView({
     setError(null);
     try {
       await client.addSong(deviceUuid, {
-        videoId: r.videoId,
-        title: r.title,
-        artist: r.artist ?? r.channel,
-        artworkUrl: r.artworkUrl ?? r.thumbnailUrl,
+        ...songDetails(r),
         singerName,
-        ...(companionGuestIds.length > 0 ? { companionGuestIds } : {}),
+        companionGuestIds: companionGuestIds.length
+          ? companionGuestIds
+          : undefined,
       });
       setAddedIDs((prev) => new Set(prev).add(r.videoId));
       onAdded();
@@ -117,7 +112,7 @@ export default function SearchView({
                 <p className="truncate text-sm font-semibold">{r.title}</p>
                 <p className="truncate text-xs text-white/50">
                   {r.artist || r.channel}
-                  {r.durationSecs > 0 && ` · ${durationLabel(r.durationSecs)}`}
+                  {r.durationSecs > 0 && ` · ${formatTime(r.durationSecs)}`}
                   {r.isKaraoke && " · 🎤"}
                 </p>
               </div>

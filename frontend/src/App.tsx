@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   activeCreds,
-  type AddInput,
+  type AddSongInput,
   ApiError,
   App,
   type AuthUser,
@@ -107,7 +107,7 @@ function AppView() {
     };
   }, [mode]);
 
-  const handleAdd = async (input: AddInput) => {
+  const handleAdd = async (input: AddSongInput) => {
     if (!session) throw new Error("No active session.");
     const item = await App.AddToQueue(session.ID, input);
     // The SSE snapshot can arrive before the POST response.

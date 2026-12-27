@@ -21,7 +21,6 @@ export function devScoreItem(): QueueItem {
     SingerName: "Dev Singer",
     Status: QueueStatus.StatusPlaying,
     Score: null,
-    SungAt: null,
   };
 }
 
