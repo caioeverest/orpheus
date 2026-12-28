@@ -185,97 +185,77 @@ The `mise run serve` task builds Eurydice automatically. Set
 
 ---
 
-## ☁️ Cloud deploy (Heroku)
+## Cloud deployment on Northflank
 
-The desktop app is a thin client for a small cloud backend (search, sessions,
-queue, scores, guest QR sessions). The backend runs on Heroku's
-container stack at **https://orpheus.everest.codes**, built from the
-multi‑stage [`Dockerfile`](./Dockerfile) (slim Debian base with the `yt-dlp`
-standalone binary baked in — it cannot be distroless because the server execs
-`yt-dlp` for search). It is a separate build from the desktop app: the server
-binary is compiled with `go build -tags server`.
+The server hosts [Eurydice](https://eurydice.everest.codes) for guest QR links
+and the Orpheu API, and [Hades](https://hades.everest.codes) for administrators.
+Both domains point to the same process. Use one replica because the live
+event streams keep their subscribers in memory.
 
-### One‑time setup
+### Configure production
 
-Run the idempotent bootstrap once. It creates the Heroku app (container stack),
-provisions `heroku-postgresql:essential-0`, sets the config vars, attaches the
-custom domain + ACM TLS, and configures the GitHub Actions secrets/variables
-and the `production` deployment environment:
+1. In the Northflank `default` project, create a private PostgreSQL 16 addon
+   named `orpheus-postgres` with TLS. Link its direct `POSTGRES_URI` as the
+   server's runtime secret `DATABASE_URL`. The migrator holds a session lock,
+   so use a direct connection instead of a transaction pooler.
+2. Add a GitHub Container Registry integration in Northflank using a classic
+   token with only `read:packages`. Keep `ghcr.io/caioeverest/orpheus-server`
+   private. Create a deployment service named `orpheus-server` with that
+   integration and an image tag built by CI. Keep the image entrypoint and
+   command unchanged. GitHub Actions selects the image for each deploy.
+3. Set `PORT=8080`, `ORPHEUS_PUBLIC_URL=https://eurydice.everest.codes` and
+   `ORPHEUS_HADES_HOST=hades.everest.codes`. Expose HTTP on port 8080 and
+   assign both verified hostnames to it. Keep the verification TXT records
+   and both DNS-only CNAME records in Cloudflare. Northflank terminates TLS.
+4. In GitHub's `production` environment, set `NORTHFLANK_REGISTRY_ID` to the
+   registry credential ID and store `NORTHFLANK_API_TOKEN` as a secret.
+   Limit that token to **Services → General → Update** in this project.
+   The workflow uses the built-in GitHub token to publish the image.
 
-```bash
-bash scripts/setup-deploy.sh
-# override the defaults if needed:
-#   PROD_APP=example-orpheus PROD_HOSTNAME=orpheus.everest.codes \
-#     bash scripts/setup-deploy.sh
-```
+On the first push, if the service does not exist yet, use the image from
+the publish step to create it, then rerun the failed job. Northflank needs
+no access to the source repository.
 
-Then finish the **DNS CNAME** the script prints (point
-`orpheus` → the Heroku DNS target at your DNS provider) and wait ~45 min for
-Let's Encrypt to issue the cert (`heroku certs:auto -a orpheus`).
+### First administrator
 
-### Config vars
+Set a temporary `ORPHEUS_SETUP_PASSWORD` runtime secret. Visit
+[Hades setup](https://hades.everest.codes/setup), sign in as `setup` with
+that password, then create a separate administrator login. The database
+accepts only one first account. Remove the temporary secret after sign-in.
+Without it, the split-host server returns 404 for `/setup`. Local development
+without `ORPHEUS_HADES_HOST` keeps both apps and setup on one host.
 
-| Var | Source |
-|:--|:--|
-| `PORT` | injected by Heroku |
-| `DATABASE_URL` | the `essential-0` Postgres add‑on |
-| *(no credentials)* | the first admin is created once, through `/setup` |
-| `ORPHEUS_PUBLIC_URL` | `https://orpheus.everest.codes` (encoded into every QR) |
-| `ENV` | `prod` |
+- **Dashboard** shows user, administrator and session counts, guest activity,
+  songs queued and sung, average scores and trends over the last seven days.
+- **Users** lets administrators create accounts, change roles, generate
+  single-view temporary passwords, reset passwords and require a change.
+- **Sessions** lists owners, guests and song counts. Select **Open** to
+  monitor a live queue and scoreboard. Administrators can end any session.
 
-### First admin & Hades (the admin panel)
+### Deployments and rollbacks
 
-A fresh deployment has **no accounts**. Open `https://<your-host>/setup` and
-create the first one — that account is the administrator. The form is only
-offered while the user table is empty; afterwards `/setup` redirects to `/admin`.
+A push to `main` runs [CI](.github/workflows/ci.yml). Once all checks pass,
+CI publishes the server image to GHCR with the commit SHA as its tag.
+The [deploy script](scripts/deploy-northflank.sh) skips superseded commits,
+deploys by image digest on Northflank and checks both HTTPS hosts.
+Each `/healthz` response must report the expected version, production mode
+and a working database.
 
-The admin console is **Hades**, at `https://<your-host>/admin`. Sign in and you
-get three tabs:
+On every container start, `migrator up` applies pending migrations before
+the server listens. A migration error stops startup. Keep migrations
+compatible with the previous image during a rolling deployment. To roll
+back, select the previous image digest in Northflank. The next successful
+push resumes deployments. Rolling back an image leaves the database
+unchanged. Check `migrator version` and review the down SQL and backups
+before running `migrator down` as a separate command.
 
-- **Dashboard** — users (and how many are admins), sessions (total and active),
-  guests, songs queued and sung, average score, and the last seven days.
-- **Users** — create accounts, change roles, generate a temporary password
-  (shown once), reset a password, force a password change.
-- **Sessions** — every session with its owner, song and guest counts, and an
-  **Open** button that shows that session's live queue and scoreboard (the view
-  refreshes itself every few seconds). Admins can end any session.
+### Orpheu releases
 
-### Cutting a release
-
-Deploys are tag‑driven. Pushing a `v*` tag builds the desktop binaries
-(`desktop-release.yml`) and publishes a GitHub Release; **publishing the
-release** triggers the cloud chain:
-
-```bash
-git tag -a v0.1.0 -m 'first cloud release' && git push origin v0.1.0
-gh release create v0.1.0 --generate-notes
-```
-
-- `release.yml` builds the server image, pushes it to
-  `registry.heroku.com/orpheus/web`, runs `heroku container:release web`, and
-  pins the web dyno to `eco`.
-- `migrate.yml` runs `heroku run migrator up` **only** when `migrations/`
-  changed since the prior tag, gated behind the `production` environment.
-
-Run a migration manually anytime (the image ENTRYPOINT is the server binary, so
-pass only the subcommand tokens):
-
-```bash
-heroku run migrator up -a orpheus      # or: migrator down / migrator version
-```
-
-### Rollback
-
-Releases are immutable; roll back to the previous one without rebuilding:
-
-```bash
-heroku releases -a orpheus             # find the good version, e.g. v41
-heroku releases:rollback v41 -a orpheus
-```
-
-Note: a rollback reverts the **image/config**, not the database — if the bad
-release ran a forward‑incompatible migration, restore the DB separately
-(`heroku pg:backups`).
+Run `scripts/bump-version.sh X.Y.Z` and commit the version files before
+publishing a GitHub Release tagged `vX.Y.Z`. The
+[release workflow](.github/workflows/desktop-release.yml) verifies the tag,
+builds and checks Orpheu for macOS, Windows and Linux, then attaches the
+archives to that release. A manual run produces test artifacts only.
 
 ---
 

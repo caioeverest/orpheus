@@ -175,3 +175,47 @@ jobs:
       - name: Run e2e
         working-directory: orpheu
         run: npx playwright test
+
+  deploy:
+    name: Deploy Eurydice and Hades
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [secrets, backend, orpheu, eurydice, e2e]
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    concurrency: northflank-production
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Publish the server image to private GHCR
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/$GITHUB_REPOSITORY_OWNER/orpheus-server"
+          status=$(curl -sS -o "$RUNNER_TEMP/package.json" -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/users/$GITHUB_REPOSITORY_OWNER/packages/container/orpheus-server")
+          case "$status" in
+            200) jq -e '.visibility == "private"' "$RUNNER_TEMP/package.json" >/dev/null ;;
+            404) echo "New GHCR packages default to private." ;;
+            *) echo "Could not verify GHCR visibility (HTTP $status)." >&2; exit 1 ;;
+          esac
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --platform linux/amd64 --push \
+            --tag "$image:$GITHUB_SHA" --build-arg VERSION="$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --metadata-file "$RUNNER_TEMP/image.json" .
+          digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/image.json")
+          echo "image=$image@$digest" >> "$GITHUB_OUTPUT"
+      - name: Deploy the image and verify both domains
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SERVER_IMAGE: ${{ steps.publish.outputs.image }}
+          NORTHFLANK_REGISTRY_ID: ${{ vars.NORTHFLANK_REGISTRY_ID }}
+          NORTHFLANK_API_TOKEN: ${{ secrets.NORTHFLANK_API_TOKEN }}
+        run: bash scripts/deploy-northflank.sh
