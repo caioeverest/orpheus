@@ -17,6 +17,7 @@ func TestSiteRouting(t *testing.T) {
 	const admin = "hades.example.test"
 	t.Setenv("ORPHEUS_PUBLIC_URL", "https://"+guest)
 	t.Setenv("ORPHEUS_HADES_HOST", admin)
+	t.Setenv("ORPHEUS_SETUP_PASSWORD", "")
 	cfg, err := config.Load()
 	require.NoError(t, err)
 	engine := NewServer(cfg, zap.NewNop()).Engine()
@@ -34,7 +35,7 @@ func TestSiteRouting(t *testing.T) {
 		{guest, "/", 200},
 		{admin, "/", 302},
 		{"HADES.example.test:443", "/admin", 200},
-		{admin, "/setup", 200},
+		{admin, "/setup", 404},
 		{admin, "/admin/api/users", 200},
 		{guest, "/admin/api/users", 404},
 		{guest, "/setup", 404},
@@ -60,6 +61,40 @@ func TestSiteRouting(t *testing.T) {
 				require.Equal(t, "/admin", rec.Header().Get("Location"))
 			}
 		})
+	}
+}
+
+func TestSplitHostSetupRequiresCredentials(t *testing.T) {
+	const admin = "hades.example.test"
+	secret := t.Name()
+	t.Setenv("ORPHEUS_PUBLIC_URL", "https://eurydice.example.test")
+	t.Setenv("ORPHEUS_HADES_HOST", admin)
+	t.Setenv("ORPHEUS_SETUP_PASSWORD", secret)
+	cfg, err := config.Load()
+	require.NoError(t, err)
+	engine := NewServer(cfg, zap.NewNop()).Engine()
+	engine.Any("/setup", func(c *gin.Context) { c.Status(http.StatusOK) })
+
+	for _, tc := range []struct {
+		host, password, origin string
+		status                 int
+	}{
+		{admin, "", "", 401},
+		{admin, "wrong", "", 401},
+		{admin, secret, "https://other.example.test", 403},
+		{admin, secret, "https://" + admin, 200},
+		{"eurydice.example.test", secret, "", 404},
+	} {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			req := httptest.NewRequest(method, "https://"+tc.host+"/setup", nil)
+			req.Header.Set("Origin", tc.origin)
+			if tc.password != "" {
+				req.SetBasicAuth("setup", tc.password)
+			}
+			rec := httptest.NewRecorder()
+			engine.ServeHTTP(rec, req)
+			require.Equal(t, tc.status, rec.Code, "%s %s", method, tc.host)
+		}
 	}
 }
 

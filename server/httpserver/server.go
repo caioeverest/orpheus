@@ -27,7 +27,7 @@ func NewServer(cfg config.Config, log *zap.Logger) *Server {
 	engine := gin.New()
 	engine.Use(gin.Recovery())
 	if cfg.HadesHost != "" {
-		engine.Use(routeSites(cfg.GuestHost, cfg.HadesHost))
+		engine.Use(routeSites(cfg))
 	}
 	engine.Use(cors())
 

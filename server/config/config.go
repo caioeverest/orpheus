@@ -15,12 +15,13 @@ import (
 const defaultPublicURL = "https://eurydice.everest.codes"
 
 type Config struct {
-	Port        int    `env:"PORT" envDefault:"8080"`
-	DatabaseURL string `env:"DATABASE_URL"`
-	YtDlpPath   string `env:"ORPHEUS_YTDLP"`
-	PublicURL   string `env:"ORPHEUS_PUBLIC_URL"`
-	HadesHost   string `env:"ORPHEUS_HADES_HOST"`
-	GuestHost   string
+	Port          int    `env:"PORT" envDefault:"8080"`
+	DatabaseURL   string `env:"DATABASE_URL"`
+	YtDlpPath     string `env:"ORPHEUS_YTDLP"`
+	PublicURL     string `env:"ORPHEUS_PUBLIC_URL"`
+	HadesHost     string `env:"ORPHEUS_HADES_HOST"`
+	SetupPassword string `env:"ORPHEUS_SETUP_PASSWORD"`
+	GuestHost     string
 }
 
 func (c Config) Addr() string {

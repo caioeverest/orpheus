@@ -9,6 +9,7 @@ func clearEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{
 		"ENV", "ORPHEUS_YTDLP", "PORT", "DATABASE_URL", "ORPHEUS_PUBLIC_URL", "ORPHEUS_HADES_HOST",
+		"ORPHEUS_SETUP_PASSWORD",
 	} {
 		if err := os.Unsetenv(k); err != nil {
 			t.Fatalf("unset %s: %v", k, err)
