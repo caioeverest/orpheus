@@ -262,6 +262,17 @@ publishing a GitHub Release tagged `vX.Y.Z`. The
 builds and checks Orpheu for macOS, Windows and Linux, then attaches the
 archives to that release. A manual run produces test artifacts only.
 
+## License
+
+The original Orpheus code is available under the [MIT License](LICENSE).
+The music and application icons are excluded from that grant. You need
+separate permission to redistribute them, including in desktop builds.
+
+Inter Medium uses the [SIL Open Font License 1.1](orpheu/Inter%20Font%20License.txt).
+Third-party dependencies retain their own licenses. The desktop release
+workflow includes the notices in each archive. Eurydice serves its frontend
+notices at [`/guest/licenses.md`](https://eurydice.everest.codes/guest/licenses.md).
+
 ---
 
 Made for singing badly with friends. 🎶

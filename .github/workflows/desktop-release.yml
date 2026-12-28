@@ -98,10 +98,14 @@ jobs:
             throw "version mismatch: got '$got', want $want"
           }
 
+      - name: Collect licenses and notices
+        shell: bash
+        run: bash scripts/desktop-notices.sh > bin/NOTICES.md
+
       - name: Package (macOS)
         if: matrix.platform == 'macos'
         shell: bash
-        run: cd bin && zip -r -y "../orpheus-macos.zip" orpheus.app
+        run: cd bin && zip -r -y "../orpheus-macos.zip" orpheus.app NOTICES.md
 
       - name: Package (Linux)
         if: matrix.platform == 'linux'
