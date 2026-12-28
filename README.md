@@ -138,7 +138,7 @@ description; in short you can decide how much **pitch**, **energy**, and
 
 ## 🛠️ For the curious (building it yourself)
 
-Orpheus is open source. It's a [Wails v3](https://v3.wails.io/) desktop app:
+Orpheus is a [Wails v3](https://v3.wails.io/) desktop app with
 a Go backend (clean architecture, wired with uber‑go/fx) and a React +
 TypeScript + Tailwind frontend.
 
@@ -155,9 +155,10 @@ mise run dev                 # run in development with hot reload
 mise run build               # build a production app into ./bin
 ```
 
-The hooks check staged changes, filenames and commit messages
-for secrets and personal data. A GitHub noreply address keeps your email out
-of commit metadata.
+The hooks check staged changes and filenames for secrets and personal data,
+including email addresses in code and agent instructions. The same checks
+apply to Git metadata except that commit messages, authors, committers and
+tag annotations can contain email addresses.
 Run `mise exec -- scripts/check-secrets.sh history` to check past changes,
 filenames and commit messages. Before making a repository public, fetch all
 branches and tags and run `mise exec -- scripts/check-secrets.sh publication`.
