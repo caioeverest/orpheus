@@ -30,6 +30,14 @@ export function ApplyIcon(choice: string): $CancellablePromise<void> {
     return $Call.ByID(3001991467, choice);
 }
 
+/**
+ * AvailableUpdate waits for the single startup check, even when the webview
+ * mounts after Wails has already delivered the update event.
+ */
+export function AvailableUpdate(): $CancellablePromise<string> {
+    return $Call.ByID(4137061564);
+}
+
 export function ClearHostSession(): $CancellablePromise<void> {
     return $Call.ByID(2611644275);
 }
@@ -49,6 +57,13 @@ export function HostSession(): $CancellablePromise<$models.HostSession> {
     return $Call.ByID(505790444).then(($result: any) => {
         return $$createType0($result);
     });
+}
+
+/**
+ * InstallUpdate only installs the release selected by the startup check.
+ */
+export function InstallUpdate(): $CancellablePromise<void> {
+    return $Call.ByID(4146436412);
 }
 
 export function OSTTracks(): $CancellablePromise<string[]> {

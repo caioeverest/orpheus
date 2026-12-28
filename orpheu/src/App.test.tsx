@@ -8,6 +8,7 @@ import Sessions from "./components/Sessions";
 vi.mock("../bindings/github.com/caioeverest/orpheus/orpheu/app", () => ({
   App: {
     ApplyIcon: vi.fn().mockResolvedValue(undefined),
+    AvailableUpdate: vi.fn().mockResolvedValue(""),
     ApplyDisplayMode: vi.fn().mockResolvedValue("single"),
     HostSession: vi.fn().mockResolvedValue(null),
     SetHostSession: vi.fn().mockResolvedValue(undefined),
@@ -18,6 +19,36 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   localStorage.clear();
+});
+
+it("waits for a click before downloading, prevents double clicks and allows a retry", async () => {
+  vi.spyOn(App, "Me").mockResolvedValue(null);
+  vi.spyOn(App, "AvailableUpdate").mockResolvedValue("0.2.0");
+  const install = vi
+    .spyOn(App, "InstallUpdate")
+    .mockRejectedValueOnce(new Error("download failed"))
+    .mockReturnValue(new Promise<void>(() => {}));
+  render(<AppView />);
+
+  expect(await screen.findByText("Orpheu 0.2.0 is available")).toBeVisible();
+  expect(install).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Update and restart" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Update failed");
+  fireEvent.click(screen.getByRole("button", { name: "Retry update" }));
+  const busy = screen.getByRole("button", {
+    name: "Downloading and verifying…",
+  });
+  expect(busy).toBeDisabled();
+  fireEvent.click(busy);
+  expect(install).toHaveBeenCalledTimes(2);
+});
+
+it("keeps login usable when the update check is unavailable", async () => {
+  vi.spyOn(App, "Me").mockResolvedValue(null);
+  vi.spyOn(App, "AvailableUpdate").mockRejectedValue(new Error("offline"));
+  render(<AppView />);
+  expect(await screen.findByRole("button", { name: "Sign in" })).toBeVisible();
+  expect(screen.queryByText("Update and restart")).not.toBeInTheDocument();
 });
 
 it("shows a required password change before loading a session", async () => {

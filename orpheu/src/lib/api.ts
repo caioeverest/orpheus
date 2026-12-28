@@ -215,6 +215,8 @@ export const App = {
   EmbedBaseURL: () => (embedBase ??= WailsApp.EmbedBaseURL().catch(() => "")),
   OSTTracks: () => WailsApp.OSTTracks(),
   Version: () => WailsApp.Version(),
+  AvailableUpdate: (): Promise<string> => WailsApp.AvailableUpdate(),
+  InstallUpdate: (): Promise<void> => WailsApp.InstallUpdate(),
   ApplyDisplayMode: (mode: string) => WailsApp.ApplyDisplayMode(mode),
 
   Health: async (): Promise<BackendHealth> => {

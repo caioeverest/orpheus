@@ -25,6 +25,7 @@ import PresenterControls from "./components/PresenterControls";
 import NowPlayingBar from "./components/NowPlayingBar";
 import Leaderboard from "./components/Leaderboard";
 import Lounge from "./components/Lounge";
+import UpdateBar from "./components/UpdateBar";
 
 type View = "manage" | "play";
 type DisplayMode = "single" | "dual";
@@ -183,7 +184,10 @@ function AppView() {
   if (!user || user.MustChangePassword) {
     return (
       <I18nProvider locale={locale}>
-        <LoginScreen user={user} onLoggedIn={setUser} />
+        <div className="flex h-full flex-col">
+          <LoginScreen user={user} onLoggedIn={setUser} />
+          <UpdateBar />
+        </div>
       </I18nProvider>
     );
   }
@@ -263,6 +267,8 @@ function AppView() {
             onClose={() => setShowSessions(false)}
           />
         )}
+
+        <UpdateBar />
 
         {showSettings && (
           <SettingsPanel

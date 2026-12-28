@@ -262,6 +262,18 @@ publishing a GitHub Release tagged `vX.Y.Z`. The
 builds and checks Orpheu for macOS, Windows and Linux, then attaches the
 archives to that release. A manual run produces test artifacts only.
 
+Production builds check the latest stable GitHub release once at startup.
+Choose **Update and restart** in the presenter window to install it. The
+app needs write access to its installation directory. On macOS, run the
+installed `.app` bundle. Older versions without this button need one manual
+upgrade to a build with the updater.
+
+Use the `orpheus-*` archives for manual installation. The updater looks
+for `update-<GOOS>-<GOARCH>.zip` and verifies its size and SHA-256 against
+GitHub release metadata before extraction. It checks the Go executable's
+module and platform before Wails replaces the binary or macOS bundle.
+This trusts GitHub and the repository's release publishers.
+
 ## License
 
 The original Orpheus code is available under the [MIT License](LICENSE).

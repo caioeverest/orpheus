@@ -16,6 +16,8 @@ jobs:
   build:
     name: Build — ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
+    env:
+      ORPHEU_RELEASE: "true"
     strategy:
       fail-fast: false
       matrix:
@@ -98,24 +100,32 @@ jobs:
             throw "version mismatch: got '$got', want $want"
           }
 
-      - name: Collect licenses and notices
+      - name: Include a readable copy of the embedded notices
         shell: bash
-        run: bash scripts/desktop-notices.sh > bin/NOTICES.md
+        run: cp orpheu/dist/NOTICES.md bin/NOTICES.md
 
       - name: Package (macOS)
         if: matrix.platform == 'macos'
         shell: bash
-        run: cd bin && zip -r -y "../orpheus-macos.zip" orpheus.app NOTICES.md
+        run: |
+          cd bin
+          zip -r -y "../orpheus-macos.zip" orpheus.app NOTICES.md
+          zip -r -y "../update-darwin-$(go env GOARCH).zip" orpheus.app
 
       - name: Package (Linux)
         if: matrix.platform == 'linux'
         shell: bash
-        run: cd bin && tar -czf "../orpheus-linux.tar.gz" .
+        run: |
+          cd bin
+          tar -czf "../orpheus-linux.tar.gz" .
+          zip "../update-linux-$(go env GOARCH).zip" orpheus
 
       - name: Package (Windows)
         if: matrix.platform == 'windows'
         shell: pwsh
-        run: Compress-Archive -Path bin/* -DestinationPath orpheus-windows.zip
+        run: |
+          Compress-Archive -Path bin/* -DestinationPath orpheus-windows.zip
+          Compress-Archive -Path bin/orpheus.exe -DestinationPath "update-windows-$(go env GOARCH).zip"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -125,6 +135,7 @@ jobs:
             orpheus-macos.zip
             orpheus-linux.tar.gz
             orpheus-windows.zip
+            update-*.zip
           if-no-files-found: error
           retention-days: 7
 
@@ -147,4 +158,5 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
-            dist/orpheus-macos.zip dist/orpheus-windows.zip dist/orpheus-linux.tar.gz
+            dist/orpheus-macos.zip dist/orpheus-windows.zip dist/orpheus-linux.tar.gz \
+            dist/update-darwin-*.zip dist/update-linux-*.zip dist/update-windows-*.zip

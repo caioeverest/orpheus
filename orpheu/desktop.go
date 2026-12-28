@@ -21,6 +21,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/updater"
 	"go.uber.org/fx"
 )
 
@@ -59,7 +60,9 @@ func loadOST() embedsrv.OSTFiles {
 	return embedsrv.OSTFiles{FS: sub}
 }
 
+// Run checks for the update helper before Fx starts the local player server.
 func Run() {
+	updater.HandleHelperMode()
 	if len(os.Args) > 1 && (os.Args[1] == "--version" || os.Args[1] == "-version") {
 		fmt.Println(buildinfo.New())
 		return

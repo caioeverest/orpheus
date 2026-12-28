@@ -25,9 +25,10 @@ type HostSession struct {
 }
 
 type App struct {
-	build buildinfo.Info
-	icons IconAssets
-	embed *embed.Server
+	build   buildinfo.Info
+	icons   IconAssets
+	embed   *embed.Server
+	updates *desktopUpdate
 
 	muWin   sync.Mutex
 	playWin *application.WebviewWindow

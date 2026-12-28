@@ -86,6 +86,7 @@ tasks:
       - task: frontend:run
         vars:
           SCRIPT: '{{if eq .DEV "true"}}build:dev{{else}}build{{end}}'
+      - '{{if eq .ORPHEU_RELEASE "true"}}bash ../scripts/desktop-notices.sh > dist/NOTICES.md{{end}}'
     env:
       PRODUCTION: '{{if eq .DEV "true"}}false{{else}}true{{end}}'
 
