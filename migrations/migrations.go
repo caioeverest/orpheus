@@ -98,6 +98,22 @@ func parseName(name string) (int64, string, string, error) {
 	return version, stem[under+1:], direction, nil
 }
 
+// Open reserves one PostgreSQL session for a migration command. The advisory
+// lock spans all migration transactions and is released when the pool closes.
+func Open(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+	opts, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return nil, fmt.Errorf("parsing migration database URL: %w", err)
+	}
+	opts.MinConns = 0
+	opts.MaxConns = 1
+	opts.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		_, lockErr := conn.Exec(ctx, `SELECT pg_advisory_lock(hashtext('orpheus.schema_migrations'))`)
+		return lockErr
+	}
+	return pgxpool.NewWithConfig(ctx, opts)
+}
+
 // Up applies every migration not yet recorded, each in its own transaction.
 func Up(ctx context.Context, pool *pgxpool.Pool) ([]int64, error) {
 	migs, err := Load()

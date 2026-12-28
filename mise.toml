@@ -39,11 +39,9 @@ description = "Format Go with gofmt and goimports"
 run = "vxc fmt -w ."
 
 # ---- Local cloud stack (Docker) ----------------------------------------
-# Full stack = Postgres + one-shot migrate + the cloud server (the server
-# embeds and serves the guest app at /s/{token} plus the REST/SSE API).
 
 [tasks."stack:up"]
-description = "Build and start the full local stack (Postgres + migrate + server) in Docker"
+description = "Build and start Postgres and the server in Docker"
 run = "docker compose up --build -d"
 
 [tasks."stack:down"]
@@ -59,12 +57,12 @@ description = "Follow the cloud server logs from the local stack"
 run = "docker compose logs -f server"
 
 [tasks."stack:rebuild"]
-description = "Rebuild and recreate the migrate + server containers after code changes"
-run = "docker compose up --build -d --force-recreate migrate server"
+description = "Rebuild and recreate the server container after code changes"
+run = "docker compose up --build -d --force-recreate server"
 
 [tasks."stack:migrate"]
 description = "Run database migrations against the local stack Postgres"
-run = "docker compose run --rm migrate"
+run = "docker compose run --rm server migrator up"
 
 # ---- Server dev without rebuilding the image ---------------------------
 # `db:up` starts only Postgres so you can run the server via `go run` (fast

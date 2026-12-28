@@ -32,15 +32,11 @@ func migratorCommand() *cobra.Command {
 			}
 
 			ctx := cmd.Context()
-			pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+			pool, err := migrations.Open(ctx, cfg.DatabaseURL)
 			if err != nil {
 				return fmt.Errorf("connecting to database: %w", err)
 			}
 			defer pool.Close()
-
-			if err = pool.Ping(ctx); err != nil {
-				return fmt.Errorf("pinging database: %w", err)
-			}
 
 			return runMigration(ctx, pool, args[0])
 		},

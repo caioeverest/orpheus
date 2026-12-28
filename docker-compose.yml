@@ -10,9 +10,6 @@ name: orpheus
 #   mise run stack:down    # stop (keep data)
 #   mise run stack:reset   # stop + wipe the Postgres volume
 
-x-server-env: &server-env
-  DATABASE_URL: postgres://orpheus:orpheus@postgres:5432/orpheus?sslmode=disable
-
 services:
   postgres:
     image: postgres:16-alpine
@@ -30,29 +27,13 @@ services:
       timeout: 3s
       retries: 20
 
-  # Only `server` builds the image; `migrate` reuses the same tag. Two services
-  # building the same `image:` concurrently races Compose ("image already
-  # exists"), so the migrate one-shot references the prebuilt image (the build
-  # phase of `up --build` produces it before any container starts).
-  migrate:
-    image: orpheus-server:local
-    pull_policy: never
-    command: ["migrator", "up"]
-    environment:
-      <<: *server-env
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: "no"
-
   server:
     build:
       context: .
       dockerfile: Dockerfile
     image: orpheus-server:local
-    command: ["serve"]
     environment:
-      <<: *server-env
+      DATABASE_URL: postgres://orpheus:orpheus@postgres:5432/orpheus?sslmode=disable
       PORT: "8080"
       # Override via a gitignored .env (ORPHEUS_PUBLIC_URL=http://<lan-ip>:8080)
       # so the QR resolves on phones across the LAN; defaults to localhost.
@@ -62,8 +43,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
 
 volumes:
   orpheus_pgdata:
