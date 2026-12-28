@@ -66,17 +66,21 @@ func TestServeAppReturnsSPAIndex(t *testing.T) {
 	t.Parallel()
 	engine := newEngine(t)
 
-	rec := httptest.NewRecorder()
-	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/s/tok-abc", nil))
+	for _, path := range []string{"/", "/s/tok-abc"} {
+		t.Run(path, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", rec.Code)
-	}
-	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
-		t.Errorf("content-type = %q, want text/html", ct)
-	}
-	body := rec.Body.String()
-	if !strings.Contains(body, `id="root"`) || !strings.Contains(body, `src="/guest/assets/`) {
-		t.Error("guest page must load the Eurydice bundle")
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200", rec.Code)
+			}
+			if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+				t.Errorf("content-type = %q, want text/html", ct)
+			}
+			body := rec.Body.String()
+			if !strings.Contains(body, `id="root"`) || !strings.Contains(body, `src="/guest/assets/`) {
+				t.Error("guest page must load the Eurydice bundle")
+			}
+		})
 	}
 }

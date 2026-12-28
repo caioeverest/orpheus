@@ -4,6 +4,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 
@@ -11,22 +12,22 @@ import (
 	"github.com/joho/godotenv"
 )
 
-const defaultPublicURL = "https://orpheus.everest.codes"
+const defaultPublicURL = "https://eurydice.everest.codes"
 
 type Config struct {
 	Port        int    `env:"PORT" envDefault:"8080"`
 	DatabaseURL string `env:"DATABASE_URL"`
 	YtDlpPath   string `env:"ORPHEUS_YTDLP"`
-	PublicURL   string `env:"ORPHEUS_PUBLIC_URL" envDefault:"https://orpheus.everest.codes"`
+	PublicURL   string `env:"ORPHEUS_PUBLIC_URL"`
+	HadesHost   string `env:"ORPHEUS_HADES_HOST"`
+	GuestHost   string
 }
 
 func (c Config) Addr() string {
 	return fmt.Sprintf(":%d", c.Port)
 }
 
-// Load reads configuration from the environment. Before parsing it
-// best-effort-loads dotenv files (real shell env always wins): when $ENV
-// is set, `.env.<ENV>` is consulted first, then `.env.local`, then `.env`.
+// Load gives the process environment priority over .env.<ENV>, .env.local and .env.
 func Load() (Config, error) {
 	for _, f := range envFileCandidates() {
 		if _, err := os.Stat(f); err != nil {
@@ -44,6 +45,18 @@ func Load() (Config, error) {
 		cfg.PublicURL = defaultPublicURL
 	}
 	cfg.PublicURL = strings.TrimRight(cfg.PublicURL, "/")
+	if cfg.HadesHost != "" {
+		guest, err := url.Parse(cfg.PublicURL)
+		if err != nil || guest.Scheme != "https" || guest.Hostname() == "" || guest.User != nil ||
+			guest.Path != "" || guest.RawQuery != "" || guest.Fragment != "" {
+			return Config{}, fmt.Errorf("ORPHEUS_PUBLIC_URL must be an HTTPS origin for split hosting")
+		}
+		cfg.GuestHost = strings.ToLower(guest.Hostname())
+		cfg.HadesHost = strings.ToLower(cfg.HadesHost)
+		if cfg.HadesHost == cfg.GuestHost || strings.ContainsAny(cfg.HadesHost, " /:@?#") {
+			return Config{}, fmt.Errorf("ORPHEUS_HADES_HOST must be a separate hostname")
+		}
+	}
 
 	return cfg, nil
 }

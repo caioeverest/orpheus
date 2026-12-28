@@ -51,7 +51,7 @@ func newHarness(t *testing.T) *harness {
 	manageAuth := usecase.NewManageAuth(users.usersRepo(), users.tokensRepo(), time.Now)
 	manageUsers := usecase.NewManageUsers(users.usersRepo())
 
-	cfg := config.Config{PublicURL: "https://orpheus.everest.codes"}
+	cfg := config.Config{PublicURL: "https://eurydice.everest.codes"}
 	authz := NewAuth(manageAuth, store)
 
 	router := NewRouter(
@@ -202,7 +202,7 @@ func TestCreateSessionRequiresLogin(t *testing.T) {
 	if resp.SessionToken == "" || resp.HostToken == "" {
 		t.Fatal("expected both tokens minted")
 	}
-	wantQR := "https://orpheus.everest.codes/s/" + resp.SessionToken
+	wantQR := "https://eurydice.everest.codes/s/" + resp.SessionToken
 	if resp.QRURL != wantQR {
 		t.Fatalf("qrUrl = %q, want %q", resp.QRURL, wantQR)
 	}

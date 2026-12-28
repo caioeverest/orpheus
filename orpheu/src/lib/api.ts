@@ -18,7 +18,7 @@ export { QueueStatus };
 export type { Guest, AddSongInput, QueueItem, SearchResult, LeaderboardEntry };
 
 // Only development builds can switch to localhost.
-const BAKED_API_URL = "https://orpheus.everest.codes";
+const BAKED_API_URL = "https://eurydice.everest.codes";
 const LOCAL_API_URL = "http://localhost:8080";
 const DEV_BACKEND_KEY = "orpheus.devBackend";
 

@@ -37,14 +37,12 @@ func NewHandler(repo domain.SessionRepository, log *zap.Logger) (*Handler, error
 }
 
 func (h *Handler) Register(engine *gin.Engine) {
+	engine.GET("/", h.serveApp)
 	engine.GET("/s/:token", h.serveApp)
 	engine.GET("/api/s/:token", h.resolve)
 	engine.GET("/guest/*filepath", h.serveAsset)
 }
 
-// serveApp serves the SPA index for any /s/{token} route. The session token is
-// exposed to the page through the URL path itself; the app reads it from
-// location.pathname (no per-request HTML rewriting needed).
 func (h *Handler) serveApp(c *gin.Context) {
 	c.Header("Content-Type", "text/html; charset=utf-8")
 	c.Status(http.StatusOK)

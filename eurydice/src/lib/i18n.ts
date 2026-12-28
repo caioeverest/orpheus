@@ -64,7 +64,7 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     "upnext.body": "{title} is next — grab the mic.",
 
     "app.loading": "Loading…",
-    "app.errMissing": "Missing session — rescan the QR.",
+    "app.errMissing": "Scan the QR code on the karaoke screen to join.",
     "app.errEnded": "This party has ended or the link is invalid.",
     "app.endedTitle": "This party has ended",
     "app.endedHint":
@@ -128,7 +128,7 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     "upnext.body": "{title} é a próxima — pegue o microfone.",
 
     "app.loading": "Carregando…",
-    "app.errMissing": "Sessão ausente — escaneie o QR novamente.",
+    "app.errMissing": "Escaneie o QR code na tela do karaokê para entrar.",
     "app.errEnded": "Esta festa terminou ou o link é inválido.",
     "app.endedTitle": "Esta festa terminou",
     "app.endedHint":

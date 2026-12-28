@@ -8,7 +8,7 @@ import (
 func clearEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{
-		"ENV", "ORPHEUS_YTDLP", "PORT", "DATABASE_URL", "ORPHEUS_PUBLIC_URL",
+		"ENV", "ORPHEUS_YTDLP", "PORT", "DATABASE_URL", "ORPHEUS_PUBLIC_URL", "ORPHEUS_HADES_HOST",
 	} {
 		if err := os.Unsetenv(k); err != nil {
 			t.Fatalf("unset %s: %v", k, err)
@@ -42,7 +42,7 @@ func TestLoad(t *testing.T) {
 				if c.Port != 8080 {
 					t.Errorf("Port = %d, want 8080", c.Port)
 				}
-				if c.PublicURL != "https://orpheus.everest.codes" {
+				if c.PublicURL != "https://eurydice.everest.codes" {
 					t.Errorf("PublicURL = %q, want prod default", c.PublicURL)
 				}
 				if c.Addr() != ":8080" {
@@ -74,6 +74,16 @@ func TestLoad(t *testing.T) {
 			},
 		},
 		{
+			name:    "admin and guest hosts must differ",
+			env:     map[string]string{"ORPHEUS_HADES_HOST": "EURYDICE.everest.codes"},
+			wantErr: true,
+		},
+		{
+			name:    "admin hostname cannot be a URL",
+			env:     map[string]string{"ORPHEUS_HADES_HOST": "https://hades.example.test"},
+			wantErr: true,
+		},
+		{
 			name:    "invalid PORT is rejected",
 			env:     map[string]string{"PORT": "not-a-number"},
 			wantErr: true,
@@ -82,7 +92,7 @@ func TestLoad(t *testing.T) {
 			name: "empty public url falls back to prod default",
 			env:  map[string]string{"ORPHEUS_PUBLIC_URL": ""},
 			check: func(t *testing.T, c Config) {
-				if c.PublicURL != "https://orpheus.everest.codes" {
+				if c.PublicURL != "https://eurydice.everest.codes" {
 					t.Errorf("PublicURL = %q, want prod default", c.PublicURL)
 				}
 			},
