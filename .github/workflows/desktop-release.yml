@@ -1,23 +1,16 @@
-name: Desktop Release
-
-# Builds and publishes the cross-platform Wails desktop thin-client binaries
-# (macOS / Linux / Windows) on a version tag, creates the GitHub Release, then
-# deploys the cloud backend. It calls the release.yml and migrate.yml reusable
-# workflows directly (rather than relying on a `release: published` trigger,
-# which never fires for a release created by a workflow's GITHUB_TOKEN), so a
-# single `git push origin vX.Y.Z` ships everything hands-off.
+name: Orpheu release
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
 
-concurrency:
-  group: desktop-release-${{ github.ref_name }}
-  cancel-in-progress: false
-
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -53,7 +46,7 @@ jobs:
             libgtk-4-dev libwebkitgtk-6.0-dev
 
       - name: Check tag matches embedded version
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'release'
         shell: bash
         run: |
           version="$(tr -d '[:space:]' < internal/buildinfo/version.txt)"
@@ -126,47 +119,26 @@ jobs:
             orpheus-macos.zip
             orpheus-linux.tar.gz
             orpheus-windows.zip
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 7
 
-  release:
-    name: Publish release
+  upload:
+    name: Attach Orpheu builds to the published release
     needs: build
+    if: github.event_name == 'release'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
     steps:
-      - name: Download all build artifacts
-        uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/*
-          generate_release_notes: true
-          fail_on_unmatched_files: true
-
-  # Deploy the cloud backend once the release is published. Called directly
-  # (not via `release: published`) because that event never fires for a
-  # GITHUB_TOKEN-created release.
-  deploy:
-    name: Deploy backend
-    needs: release
-    if: startsWith(github.ref, 'refs/tags/')
-    uses: ./.github/workflows/release.yml
-    with:
-      version: ${{ github.ref_name }}
-    secrets: inherit
-
-  # Run migrations after the new image is released, so `heroku run` executes
-  # the freshly deployed migrator. Skips itself when migrations/ is unchanged.
-  migrate:
-    name: Migrate database
-    needs: deploy
-    if: startsWith(github.ref, 'refs/tags/')
-    uses: ./.github/workflows/migrate.yml
-    with:
-      tag: ${{ github.ref_name }}
-    secrets: inherit
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            dist/orpheus-macos.zip dist/orpheus-windows.zip dist/orpheus-linux.tar.gz
