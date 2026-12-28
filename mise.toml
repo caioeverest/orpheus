@@ -18,7 +18,7 @@ run = "go run . --version"
 
 [tasks.generate]
 description = "Regenerate Wails TypeScript bindings from bound Go services"
-run = "wails3 generate bindings -clean=true -ts"
+run = "wails3 generate bindings -d orpheu/bindings -clean=true -ts"
 
 [tasks.test]
 description = "Run the Go unit test suite"
@@ -78,7 +78,13 @@ run = "docker compose -f docker-compose.dev.yml up -d postgres"
 description = "Stop the standalone dev Postgres"
 run = "docker compose -f docker-compose.dev.yml down"
 
+[tasks."eurydice:build"]
+description = "Build the guest app embedded in the Go server"
+dir = "eurydice"
+run = "npm run build"
+
 [tasks.serve]
+depends = ["eurydice:build"]
 description = "Run the cloud server via go against the dev Postgres (needs `mise run db:up`)"
 run = "go run -tags server . serve"
 env = { DATABASE_URL = "postgres://orpheus:orpheus@localhost:5432/orpheus?sslmode=disable", PORT = "8080", ORPHEUS_PUBLIC_URL = "http://localhost:8080" }

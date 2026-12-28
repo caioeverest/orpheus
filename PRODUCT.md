@@ -3,7 +3,7 @@
 <!-- impeccable:product-schema 1 -->
 
 ## Platform
-Orpheus is a karaoke desktop app with web access for guests and administrators. This brief covers Hades, the admin console served by Eurydice.
+Orpheus is a karaoke desktop app with web access for guests and administrators. This brief covers Hades, the admin console served by the Orpheus API.
 
 ## Users
 Administrators review overall activity, inspect karaoke sessions and manage accounts. The first account sets up a deployment.
@@ -24,7 +24,7 @@ Go embeds static HTML, CSS and JavaScript. The existing API supplies admin-only 
 Keep the Hades name, the dark Orpheus karaoke identity and unobtrusive controls.
 
 ## Evidence on Hand
-See eurydice/handlers/types.go and eurydice/repository/postgres/stats_repo.go for metric definitions. Use synthetic accounts for tests.
+See server/handlers/types.go and server/repository/postgres/stats_repo.go for metric definitions. Use synthetic accounts for tests.
 
 ## Product Principles
 - Lead with aggregate activity and label the time range.

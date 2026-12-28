@@ -39,7 +39,11 @@ dev_mode:
     dir:
       - .git
       - node_modules
-      - frontend
+      - orpheu/src
+      - orpheu/bindings
+      - orpheu/dist
+      - eurydice/src
+      - eurydice/dist
       - bin
     file:
       - .DS_Store
@@ -49,7 +53,7 @@ dev_mode:
     watched_extension:
       - "*.go"
       - "*.js" # Watch for changes to JS/TS files included using the //wails:include directive.
-      - "*.ts" # The frontend directory will be excluded entirely by the setting above.
+      - "*.ts"
     git_ignore: true
   executes:
     - cmd: wails3 build DEV=true

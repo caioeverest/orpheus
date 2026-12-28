@@ -4,7 +4,7 @@ import (
 	"github.com/spf13/cobra"
 	"go.uber.org/fx"
 
-	"github.com/caioeverest/orpheus/eurydice/app"
+	"github.com/caioeverest/orpheus/server/app"
 )
 
 func serveCommand() *cobra.Command {

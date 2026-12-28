@@ -1,0 +1,181 @@
+package handlers
+
+import (
+	"context"
+	"sort"
+	"testing"
+	"time"
+
+	"github.com/caioeverest/orpheus/internal/domain"
+	"github.com/caioeverest/orpheus/server/auth"
+)
+
+// fakeUserStore backs both user and token repository fakes; the two wrapper
+// types keep each port's natural Create signature.
+type fakeUserStore struct {
+	seq    int64
+	users  map[int64]domain.User
+	tokens map[string]domain.AuthToken
+}
+
+func newFakeUserStore() *fakeUserStore {
+	return &fakeUserStore{users: map[int64]domain.User{}, tokens: map[string]domain.AuthToken{}}
+}
+
+func (s *fakeUserStore) usersRepo() *fakeUserRepo   { return &fakeUserRepo{s} }
+func (s *fakeUserStore) tokensRepo() *fakeTokenRepo { return &fakeTokenRepo{s} }
+
+// seed inserts a user directly with a real bcrypt hash of password.
+func (s *fakeUserStore) seed(t *testing.T, username, password string, role domain.Role, mustChange bool) domain.User {
+	t.Helper()
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		t.Fatalf("hash password: %v", err)
+	}
+	u, err := s.usersRepo().Create(context.Background(), domain.User{
+		Username:           username,
+		PasswordHash:       hash,
+		Role:               role,
+		MustChangePassword: mustChange,
+	})
+	if err != nil {
+		t.Fatalf("seed user %s: %v", username, err)
+	}
+	return u
+}
+
+type fakeUserRepo struct{ *fakeUserStore }
+
+func (r *fakeUserRepo) Create(_ context.Context, u domain.User) (domain.User, error) {
+	for _, existing := range r.users {
+		if existing.Username == u.Username {
+			return domain.User{}, domain.ErrUsernameTaken
+		}
+	}
+	r.seq++
+	u.ID = r.seq
+	u.CreatedAt = time.Now()
+	u.UpdatedAt = u.CreatedAt
+	r.users[u.ID] = u
+	return u, nil
+}
+
+func (r *fakeUserRepo) CreateFirst(_ context.Context, u domain.User) (domain.User, error) {
+	if len(r.users) > 0 {
+		return domain.User{}, domain.ErrInvalidState
+	}
+	return r.Create(context.Background(), u)
+}
+
+func (r *fakeUserRepo) Get(_ context.Context, id int64) (domain.User, error) {
+	u, ok := r.users[id]
+	if !ok {
+		return domain.User{}, domain.ErrUserNotFound
+	}
+	return u, nil
+}
+
+func (r *fakeUserRepo) GetByUsername(_ context.Context, username string) (domain.User, error) {
+	for _, u := range r.users {
+		if u.Username == username {
+			return u, nil
+		}
+	}
+	return domain.User{}, domain.ErrUserNotFound
+}
+
+func (r *fakeUserRepo) List(_ context.Context) ([]domain.User, error) {
+	out := make([]domain.User, 0, len(r.users))
+	for _, u := range r.users {
+		out = append(out, u)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Username < out[j].Username })
+	return out, nil
+}
+
+func (r *fakeUserRepo) Count(_ context.Context) (int64, error) {
+	return int64(len(r.users)), nil
+}
+
+func (r *fakeUserRepo) UpdatePassword(_ context.Context, id int64, hash string, mustChange bool) error {
+	u, ok := r.users[id]
+	if !ok {
+		return domain.ErrUserNotFound
+	}
+	u.PasswordHash = hash
+	u.MustChangePassword = mustChange
+	r.users[id] = u
+	return nil
+}
+
+func (r *fakeUserRepo) UpdateRole(_ context.Context, id int64, role domain.Role) error {
+	u, ok := r.users[id]
+	if !ok {
+		return domain.ErrUserNotFound
+	}
+	u.Role = role
+	r.users[id] = u
+	return nil
+}
+
+func (r *fakeUserRepo) UpdateMustChangePassword(_ context.Context, id int64, mustChange bool) error {
+	u, ok := r.users[id]
+	if !ok {
+		return domain.ErrUserNotFound
+	}
+	u.MustChangePassword = mustChange
+	r.users[id] = u
+	return nil
+}
+
+// fakeStatsRepo returns fixed aggregates for the dashboard endpoint tests.
+type fakeStatsRepo struct {
+	stats domain.SystemStats
+}
+
+func (r fakeStatsRepo) Stats(context.Context) (domain.SystemStats, error) {
+	return r.stats, nil
+}
+
+type fakeTokenRepo struct{ *fakeUserStore }
+
+func (r *fakeTokenRepo) Create(_ context.Context, tokenHash string, userID int64, expiresAt time.Time) error {
+	r.tokens[tokenHash] = domain.AuthToken{TokenHash: tokenHash, UserID: userID, ExpiresAt: expiresAt}
+	return nil
+}
+
+func (r *fakeTokenRepo) GetValid(_ context.Context, tokenHash string) (domain.AuthToken, error) {
+	tok, ok := r.tokens[tokenHash]
+	if !ok || !tok.ExpiresAt.After(time.Now()) {
+		return domain.AuthToken{}, domain.ErrUserNotFound
+	}
+	return tok, nil
+}
+
+func (r *fakeTokenRepo) Delete(_ context.Context, tokenHash string) error {
+	delete(r.tokens, tokenHash)
+	return nil
+}
+
+func (r *fakeTokenRepo) DeleteExpired(_ context.Context) error {
+	for hash, tok := range r.tokens {
+		if !tok.ExpiresAt.After(time.Now()) {
+			delete(r.tokens, hash)
+		}
+	}
+	return nil
+}
+
+type fakeSearcher struct{}
+
+func (fakeSearcher) Search(_ context.Context, _ string, _ int) ([]domain.VideoCandidate, error) {
+	return []domain.VideoCandidate{{VideoID: "abc", Title: "Song karaoke", IsKaraoke: true}}, nil
+}
+
+type fakeMetadata struct{}
+
+func (fakeMetadata) Lookup(
+	_ context.Context, _, _ string, _ time.Duration,
+) (domain.TrackMetadata, error) {
+	return domain.TrackMetadata{}, nil
+}

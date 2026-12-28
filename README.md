@@ -155,7 +155,7 @@ mise run dev                 # run in development with hot reload
 mise run build               # build a production app into ./bin
 ```
 
-The hooks check staged changes, filenames, commit messages and Git identities
+The hooks check staged changes, filenames and commit messages
 for secrets and personal data. A GitHub noreply address keeps your email out
 of commit metadata.
 Run `mise exec -- scripts/check-secrets.sh history` to check past changes,
@@ -164,18 +164,24 @@ branches and tags and run `mise exec -- scripts/check-secrets.sh publication`.
 This also checks ref names, tag annotations, authors and committers.
 If a credential reaches Git history, revoke it before cleaning up the commit.
 
-Project layout:
+### Project layout
 
-- `internal/` — the Orpheus desktop app's Go backend: `app` (fx + Wails wiring),
-  shared `domain`/`buildinfo`, and the embedded frontend/OST assets.
-- `eurydice/` — the Eurydice cloud server's Go packages: `app` (fx composition
-  root), `config`, `db`, `log`, `httpserver`, `handlers`, `realtime`,
-  `guestweb`, `repository`, `usecase`, `auth`, `tools`, `metadata`, `paths`.
-- `frontend/` — the React + TypeScript + Tailwind UI.
-- `ost/` — the between‑song interlude tracks (bundled into the app).
-- `guest/` — the lean React guest web app the cloud server serves at `/s/{token}`.
-- `cmd/` — the cloud server's cobra commands (`serve`, `migrator`).
-- All your data lives in your OS config folder (e.g. `~/.config/orpheus`).
+| Module | Entry point | Code |
+| --- | --- | --- |
+| [Orpheu](orpheu/) | Installed desktop client | React in `src/`, Wails services in `app/`, player in `embed/`, interludes in `ost/`. |
+| [Eurydice](eurydice/) | Guest app at `/s/{token}` | React in `src/`. The Go handler resolves the session and serves the Vite bundle. |
+| [Hades](hades/) | Admin panel at `/admin` and first account at `/setup` | HTML, CSS and JavaScript in `web/` alongside the Go handler. |
+
+The [server](server/) hosts Eurydice and Hades and provides the API used by
+all three clients. The `serve` and `migrator` commands live in `cmd/`.
+Go packages share domain types in `internal/domain/`. Orpheu and Eurydice
+share TypeScript code in `shared/`.
+
+Run `mise run stack:up` to build the server and both web apps with Docker.
+For a native server build, run `mise exec -- npm ci --prefix eurydice` once,
+then `mise run eurydice:build` before `mise exec -- go build -tags server,production .`.
+The `mise run serve` task builds Eurydice automatically. Set
+`VITE_ORPHEUS_API_URL` in `orpheu/.env.local` to use a custom local API port.
 
 ---
 

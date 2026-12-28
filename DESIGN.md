@@ -1,6 +1,6 @@
 ---
 name: Hades
-description: Orpheus karaoke administration in Eurydice
+description: Hades administration for Orpheus karaoke
 colors:
   bg: "#101114"
   panel: "#191b20"

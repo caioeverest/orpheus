@@ -1,22 +1,28 @@
 # Orpheus contributor guide
 
-Orpheus has two Go entry points. The desktop runs a Wails v3 presenter and
-a separate audience window. The `server` build runs Eurydice, the HTTP API
-that owns accounts, karaoke sessions, the song queue and scores.
+Orpheus has three clients in one Go module. The default build starts
+Orpheu. The `server` build hosts Eurydice and Hades alongside the API.
 
 ## Where a change belongs
 
-- `main.go` starts the desktop. `internal/app` owns native windows and Wails
-  bindings. `internal/embed` serves the player on loopback.
-- `main_server.go` dispatches to the Cobra commands in `cmd`.
-  `eurydice/app` assembles the server's Fx modules.
-- `internal/domain` defines entities, errors and ports. `eurydice/usecase`
+- `orpheu/` contains the installed desktop client. `desktop.go` starts Wails,
+  `app/` owns native windows and bindings, `embed/` serves the player on
+  loopback, and `src/` contains the React UI.
+- `eurydice/` contains the guest UI and the Go handler for session links.
+  Vite builds `src/` into `dist/` for Go to embed.
+- `hades/` contains the admin panel and initial setup. Its Go handler embeds
+  the hand-written files in `web/` directly.
+- `main_server.go` dispatches to the Cobra commands in `cmd/`.
+  `server/app` assembles the server's Fx modules.
+- `internal/domain` defines entities, errors and ports. `server/usecase`
   owns the rules for adding songs, sharing scores and editing the queue.
-- `eurydice/handlers` authenticates HTTP requests, decodes input and maps
-  results to Gin responses. `eurydice/realtime` delivers server-sent events.
-- `eurydice/repository/postgres` implements storage with pgx. SQL migrations
-  live in `migrations`. Reuse `eurydice/tools` for yt-dlp and FFmpeg,
-  `eurydice/metadata` for iTunes and `eurydice/paths` for local directories.
+- `server/handlers` authenticates HTTP requests, decodes input and maps
+  results to Gin responses. `server/realtime` delivers server-sent events.
+- `server/repository/postgres` implements storage with pgx. SQL migrations
+  live in `migrations/`. Reuse `server/tools` for yt-dlp and FFmpeg,
+  `server/metadata` for iTunes and `server/paths` for local directories.
+- Share TypeScript types and queue logic in `shared/`. Regenerate Orpheu's
+  Wails bindings with `mise run generate` after changing a bound Go method.
 
 Keep dependencies pointing toward the domain. Follow
 [Go style](docs/go-style.md) for package boundaries, session scope, error
@@ -36,14 +42,20 @@ Leave unrelated files alone.
 ## Go checks
 
 Use `mise install` on a fresh checkout. Run pinned tools through `mise`.
-The desktop embeds `frontend/dist`. If it is missing, build the assets as
-described in the [README](README.md) before checking desktop packages.
+Before checking all Go packages on a fresh checkout, build the embedded web assets.
+
+```sh
+mise exec -- npm ci --prefix orpheu
+mise exec -- npm run build --prefix orpheu
+mise exec -- npm ci --prefix eurydice
+mise run eurydice:build
+```
 
 | Command | Purpose |
 | --- | --- |
 | `mise run fmt` | Format Go with vxc, gofmt and goimports. |
 | `mise run lint` | Check formatting, vxc rules and import boundaries without editing files. |
-| `mise exec -- go test ./eurydice/usecase -run TestManageQueue` | Run a focused queue test during development. |
+| `mise exec -- go test ./server/usecase -run TestManageQueue` | Run a focused queue test during development. |
 | `mise exec -- go test ./...` | Run the Go suite. |
 | `mise exec -- go build ./...` | Compile desktop and packages. |
 | `mise exec -- go build -tags server,production ./...` | Compile the production server. |

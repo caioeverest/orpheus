@@ -8,14 +8,13 @@
 .task
 *.md
 
-# Desktop-only assets: main.go embeds these under `//go:build !server`, so the
-# server build never references them.
-frontend/dist
-ost
+# Desktop code and assets are only used by the default build.
+orpheu
+.impeccable
 bin
 build
 
-eurydice/guestweb/dist
+eurydice/dist
 
 # Local configuration and credentials can also live under a client directory.
 **/.env*

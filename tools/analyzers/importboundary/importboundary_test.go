@@ -7,7 +7,7 @@ import (
 )
 
 func TestImportBoundary(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), Analyzer, module+"/internal/domain", module+"/eurydice/usecase")
+	analysistest.Run(t, analysistest.TestData(), Analyzer, module+"/internal/domain", module+"/server/usecase")
 }
 
 func TestLayerDirection(t *testing.T) {
@@ -16,14 +16,23 @@ func TestLayerDirection(t *testing.T) {
 		blocked  bool
 	}{
 		{module, "cmd", false},
-		{"cmd", "eurydice/app", false},
-		{"eurydice/app", "cmd/server", true},
-		{"eurydice/handlers", "internal/buildinfo", false},
-		{"eurydice/handlers", "internal/app", true},
-		{"eurydice/handlers", "internal/embed", true},
-		{"internal/app", "eurydice/handlers", true},
-		{"eurydice/usecase", "eurydice/auth", false},
-		{"eurydice/usecase", "eurydice/authprovider", true},
+		{"cmd", "server/app", false},
+		{"server/app", "cmd/server", true},
+		{"server/handlers", "internal/buildinfo", false},
+		{"server/handlers", "orpheu/app", true},
+		{"server/handlers", "orpheu/embed", true},
+		{"orpheu/app", "server/handlers", true},
+		{"orpheu/app", "orpheu/embed", false},
+		{"orpheu/app", "eurydice", true},
+		{"server/app", "eurydice", false},
+		{"server/app", "hades", false},
+		{"server/handlers", "hades", true},
+		{"internal/buildinfo", "server/config", true},
+		{"hades", "server/usecase", false},
+		{"hades", "eurydice", true},
+		{"eurydice", "hades", true},
+		{"server/usecase", "server/auth", false},
+		{"server/usecase", "server/authprovider", true},
 	} {
 		if got := forbidden(tc.from, "app.go", module+"/"+tc.to); got != tc.blocked {
 			t.Errorf("%s importing %s: blocked = %t, want %t", tc.from, tc.to, got, tc.blocked)

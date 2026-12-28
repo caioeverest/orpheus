@@ -59,7 +59,7 @@ regexes = ['''^publicKeyToken="[0-9a-f]{16}"$''']
 
 [[rules.allowlists]]
 condition = "AND"
-paths = ['''^frontend/src/lib/i18n\.tsx$''']
+paths = ['''^(frontend|orpheu)/src/lib/i18n\.tsx$''']
 regexes = ['''^(?:Password|Senha)$''']
 
 [[rules.allowlists]]

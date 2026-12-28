@@ -1,15 +1,10 @@
 # Build & dependency output
 .task
 bin
-frontend/dist
+orpheu/dist
 node_modules/
-frontend/test-results
-frontend/playwright-report
-# The guest bundle is built into the Go embed dir; only the committed
-# placeholder eurydice/guestweb/dist/index.html is tracked so the build never
-# breaks when the real bundle is absent.
-guest/dist
-eurydice/guestweb/dist/assets/
+orpheu/test-results
+orpheu/playwright-report
 
 # OS & editor cruft
 .DS_Store
@@ -91,12 +86,3 @@ CLAUDE.md
 build/bin/
 build/linux/appimage/build
 build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
-
-# Hand-written admin assets required by go:embed.
-!/eurydice/adminweb/dist/
-/eurydice/adminweb/dist/*
-!/eurydice/adminweb/dist/index.html
-!/eurydice/adminweb/dist/setup.html
-!/eurydice/adminweb/dist/admin.js
-!/eurydice/adminweb/dist/setup.js
-!/eurydice/adminweb/dist/admin.css

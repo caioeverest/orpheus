@@ -43,19 +43,24 @@ func forbidden(self, filename, path string) bool {
 			return false
 		}
 		root, _, _ := strings.Cut(path, "/")
-		return strings.Contains(root, ".") && (within(self, "internal/domain") || within(self, "eurydice/usecase"))
+		return strings.Contains(root, ".") && (within(self, "internal/domain") || within(self, "server/usecase"))
 	}
 	switch {
 	case within(dep, "cmd"):
 		return self != module && !within(self, "cmd")
 	case within(self, "internal/domain"):
 		return !within(dep, "internal/domain")
-	case within(self, "eurydice/usecase"):
-		return !within(dep, "internal/domain") && !within(dep, "eurydice/usecase") && dep != "eurydice/auth"
+	case within(self, "server/usecase"):
+		return !within(dep, "internal/domain") && !within(dep, "server/usecase") && dep != "server/auth"
 	case within(self, "internal"):
-		return within(dep, "eurydice")
-	case within(self, "eurydice"):
-		return within(dep, "internal/app") || within(dep, "internal/embed")
+		return !within(dep, "internal")
+	case within(self, "orpheu"):
+		return !within(dep, "orpheu") && !within(dep, "internal")
+	case within(self, "server"):
+		return within(dep, "orpheu") || (self != "server/app" && (within(dep, "eurydice") || within(dep, "hades")))
+	case within(self, "eurydice"), within(self, "hades"):
+		client, _, _ := strings.Cut(self, "/")
+		return !within(dep, client) && !within(dep, "internal") && !within(dep, "server")
 	}
 	return false
 }

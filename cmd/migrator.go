@@ -7,9 +7,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/cobra"
 
-	"github.com/caioeverest/orpheus/eurydice/config"
-	"github.com/caioeverest/orpheus/eurydice/db"
 	"github.com/caioeverest/orpheus/migrations"
+	"github.com/caioeverest/orpheus/server/config"
+	"github.com/caioeverest/orpheus/server/db"
 )
 
 func migratorCommand() *cobra.Command {

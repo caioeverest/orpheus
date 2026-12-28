@@ -31,7 +31,7 @@ guest determines the lead. Check every companion against the same session.
 Pass the session ID explicitly into repository operations on session-owned
 rows. Bind both IDs in the SQL predicate for reads, updates and deletes.
 `QueueRepo.UpdatePlayback` in
-[`queue_repo.go`](../eurydice/repository/postgres/queue_repo.go) uses
+[`queue_repo.go`](../server/repository/postgres/queue_repo.go) uses
 `WHERE session_id = $1 AND id = $2`. Check the affected row count. A missing
 item and an item in another session must give the same not-found result.
 
@@ -48,7 +48,7 @@ write leaves both the queue and its subscribers unchanged.
   an unexpected error. Use `errors.Is` or `errors.As` to classify causes,
   including cancellation and deadlines.
 - Map domain failures to HTTP status codes in
-  [`handlers/errors.go`](../eurydice/handlers/errors.go). Return safe client
+  [`handlers/errors.go`](../server/handlers/errors.go). Return safe client
   messages. Log unexpected failures once at the handling boundary. Exclude
   connection strings, credentials, token-bearing URLs and raw request bodies.
 - Handle failed writes and shutdown errors. Explain a deliberate discard at
@@ -77,7 +77,7 @@ only for this run, keep its value out of shell history and run the packages
 serially against that database.
 
 ```sh
-mise exec -- go test -p 1 -count=1 -v ./migrations ./eurydice/repository/postgres
+mise exec -- go test -p 1 -count=1 -v ./migrations ./server/repository/postgres
 ```
 
 Check that the live tests ran. They skip when the variable is unset.
@@ -86,7 +86,7 @@ Check that the live tests ran. They skip when the variable is unset.
 
 Keep tests focused on observable results. For queue authorization, exercise
 two sessions and assert the HTTP result and stored state. Reuse
-`eurydice/internal/testutil` for in-memory tests. Use PostgreSQL to check
+`internal/testutil` for in-memory tests. Use PostgreSQL to check
 SQL behavior, transactions and migrations.
 
 Skip comments on self-explanatory constructors, accessors and private

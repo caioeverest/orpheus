@@ -21,9 +21,9 @@ lint:
       path: "internal/buildinfo/buildinfo\\.go$"
       text: "^(Mode|Version) is a global variable$"
     - linters: [env-root]
-      path: "eurydice/config/config\\.go$"
+      path: "server/config/config\\.go$"
     # Fx provides the wall clock to the server.
     - linters: [clock-seam]
-      path: "eurydice/app/fx\\.go$"
+      path: "server/app/fx\\.go$"
 fmt:
   enable: [gofmt, goimports]
