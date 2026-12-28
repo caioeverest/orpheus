@@ -195,18 +195,22 @@ event streams keep their subscribers in memory.
 ### Configure production
 
 1. In the Northflank `default` project, create a private PostgreSQL 16 addon
-   named `orpheus-postgres` with TLS. Link its direct `POSTGRES_URI` as the
-   server's runtime secret `DATABASE_URL`. The migrator holds a session lock,
-   so use a direct connection instead of a transaction pooler.
+   named `orpheus-postgres` with TLS. In the restricted runtime secret group
+   `orpheus-server`, link the addon's `POSTGRES_URI` under the alias
+   `DATABASE_URL`. The migrator holds a session lock, so use a direct
+   connection instead of a transaction pooler.
 2. Add a GitHub Container Registry integration in Northflank using a classic
    token with only `read:packages`. Keep `ghcr.io/caioeverest/orpheus-server`
    private. Create a deployment service named `orpheus-server` with that
    integration and an image tag built by CI. Keep the image entrypoint and
    command unchanged. GitHub Actions selects the image for each deploy.
 3. Set `PORT=8080`, `ORPHEUS_PUBLIC_URL=https://eurydice.everest.codes` and
-   `ORPHEUS_HADES_HOST=hades.everest.codes`. Expose HTTP on port 8080 and
-   assign both verified hostnames to it. Keep the verification TXT records
-   and both DNS-only CNAME records in Cloudflare. Northflank terminates TLS.
+   `ORPHEUS_HADES_HOST=hades.everest.codes` in the runtime group. Under
+   **Restrictions**, select only the `orpheus-server` service. An empty
+   selection with restrictions enabled grants access to no services.
+   Expose HTTP on port 8080 and assign both verified hostnames to it. Keep
+   the verification TXT records and both DNS-only CNAME records in
+   Cloudflare. Northflank terminates TLS.
 4. In GitHub's `production` environment, set `NORTHFLANK_REGISTRY_ID` to the
    registry credential ID and store `NORTHFLANK_API_TOKEN` as a secret.
    Limit that token to **Services → General → Update** in this project.
